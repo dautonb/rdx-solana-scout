@@ -5,7 +5,11 @@ name: Rug-Scout track record
 on:
   schedule:
     - cron: "7 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      new_tokens:
+        description: "New tokens to score this run (1-25)"
+        default: "10"
 
 permissions:
   contents: write
@@ -35,11 +39,13 @@ jobs:
           fi
 
       - name: Collect
-        run: python scripts/track.py --dir data/track
+        run: python scripts/track.py --dir data/track --new "${{ inputs.new_tokens || '10' }}"
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
 
       - name: Commit
         working-directory: data
