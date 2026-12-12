@@ -1,0 +1,9 @@
+[project]
+name = "rug-scout"
+version = "0.1.0"
+description = "Solana Rug-Scout Agent: rug-risk scans grounded in CoinGecko onchain data, paid per scan in SPL-USDC."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

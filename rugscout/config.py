@@ -1,0 +1,102 @@
+"""Settings, read from environment variables. Nothing secret has a default."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+
+USDC_MINT_MAINNET = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+USDC_DECIMALS = 6
+
+
+def _env(name: str, default: str = "") -> str:
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip()
+
+
+def _flag(name: str, default: bool) -> bool:
+    value = _env(name)
+    if not value:
+        return default
+    return value.lower() in {"1", "true", "yes", "on"}
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(_env(name, str(default)))
+    except ValueError:
+        return default
+
+
+def _usdc_atomic(name: str, default: str) -> int:
+    try:
+        value = Decimal(_env(name, default))
+    except InvalidOperation:
+        value = Decimal(default)
+    if not value.is_finite() or value <= 0:
+        value = Decimal(default)
+    return int(value * (10**USDC_DECIMALS))
+
+
+@dataclass(frozen=True)
+class Settings:
+    coingecko_api_key: str
+    coingecko_base_url: str
+    network: str
+    solana_rpc_url: str
+    usdc_mint: str
+    receiver_wallet: str
+    price_usdc_atomic: int
+    payment_max_age_seconds: int
+    payment_commitment: str
+    judge_mode: bool
+    judge_token: str
+    redis_rest_url: str
+    redis_rest_token: str
+    telegram_bot_token: str
+    telegram_chat_id: str
+    brief_max_pools: int
+    megafilter_networks: str
+    scan_cache_seconds: int
+    congestion_low_max: int
+    congestion_high_min: int
+
+    @property
+    def price_usdc(self) -> str:
+        text = format(Decimal(self.price_usdc_atomic) / (10**USDC_DECIMALS), "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
+
+    @property
+    def payments_configured(self) -> bool:
+        return bool(self.receiver_wallet)
+
+
+def load_settings() -> Settings:
+    return Settings(
+        coingecko_api_key=_env("COINGECKO_API_KEY"),
+        # Analyst / Lite / Pro keys use the pro host; a Demo key needs https://api.coingecko.com/api/v3
+        coingecko_base_url=_env("COINGECKO_BASE_URL", "https://pro-api.coingecko.com/api/v3"),
+        network=_env("CG_NETWORK", "solana"),
+        solana_rpc_url=_env("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com"),
+        usdc_mint=_env("USDC_MINT", USDC_MINT_MAINNET),
+        receiver_wallet=_env("RECEIVER_WALLET"),
+        price_usdc_atomic=_usdc_atomic("PRICE_USDC", "0.02"),
+        payment_max_age_seconds=_int("PAYMENT_MAX_AGE_SECONDS", 900),
+        payment_commitment=_env("PAYMENT_COMMITMENT", "confirmed"),
+        # Judge Mode is ON unless explicitly disabled, so judges can always run the demo for free.
+        judge_mode=_flag("JUDGE_MODE", True),
+        judge_token=_env("JUDGE_TOKEN"),
+        redis_rest_url=_env("UPSTASH_REDIS_REST_URL"),
+        redis_rest_token=_env("UPSTASH_REDIS_REST_TOKEN"),
+        telegram_bot_token=_env("TELEGRAM_BOT_TOKEN"),
+        telegram_chat_id=_env("TELEGRAM_CHAT_ID"),
+        brief_max_pools=_int("BRIEF_MAX_POOLS", 8),
+        megafilter_networks=_env("MEGAFILTER_NETWORKS", "solana"),
+        scan_cache_seconds=_int("SCAN_CACHE_SECONDS", 300),
+        # Priority-fee thresholds in micro-lamports per compute unit (heuristics; tune with live data).
+        congestion_low_max=_int("CONGESTION_LOW_MAX", 5_000),
+        congestion_high_min=_int("CONGESTION_HIGH_MIN", 100_000),
+    )

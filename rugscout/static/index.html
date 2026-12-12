@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rug-Scout · Solana rug-risk checks on CoinGecko data</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%238bd17c'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #151920; --line: #252b35; --text: #e8ebf0; --muted: #8d96a5;
+    --accent: #8bd17c; --high: #ff6b5e; --caution: #f4c04e; --low: #6fd08c; --unverified: #9aa3b2; --info: #6fb3ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  header p { margin: 6px 0 0; color: var(--muted); }
+  .banner { margin: 20px 0 0; padding: 10px 14px; border: 1px solid #2f4a2a; background: #142012; border-radius: 10px; color: #cfe9c8; font-size: 14px; }
+  .banner[hidden] { display: none; }
+  form { display: flex; gap: 8px; margin: 22px 0 10px; }
+  input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 14px var(--mono); }
+  input:focus { outline: 2px solid #3d6a35; border-color: transparent; }
+  button { padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: #1d232c; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+  button.primary { background: var(--accent); color: #0d1a0a; border-color: transparent; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip { padding: 5px 10px; font-size: 13px; border-radius: 999px; background: transparent; color: var(--muted); }
+  .chip:hover { color: var(--text); }
+  .status { min-height: 22px; margin: 14px 0; color: var(--muted); font-size: 14px; }
+  .status.error { color: var(--high); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-top: 14px; }
+  .card[hidden] { display: none; }
+  .head { display: flex; gap: 20px; align-items: center; }
+  .score { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; border: 6px solid var(--line); flex: none; }
+  .score b { font-size: 30px; line-height: 1; }
+  .score small { display: block; text-align: center; color: var(--muted); font-size: 11px; }
+  .tier { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .t-high { color: var(--high); border-color: var(--high); } .t-caution { color: var(--caution); border-color: var(--caution); }
+  .t-low { color: var(--low); border-color: var(--low); } .t-unverified { color: var(--unverified); border-color: var(--unverified); }
+  .tier.t-high { background: #3a1714; } .tier.t-caution { background: #3a2e12; } .tier.t-low { background: #15301d; } .tier.t-unverified { background: #23272e; }
+  .name { font-size: 20px; font-weight: 650; margin: 0 0 4px; word-break: break-word; }
+  .mono { font-family: var(--mono); font-size: 12.5px; color: var(--muted); word-break: break-all; }
+  .memo { white-space: pre-wrap; background: #0f1216; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 18px 0 0; font: 13px/1.55 var(--mono); }
+  ul.flags { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 6px; }
+  ul.flags li { display: grid; grid-template-columns: 22px 1fr auto auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #11151a; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; margin-left: 4px; }
+  .s-risk { background: var(--high); } .s-ok { background: var(--low); } .s-unknown { background: #4a515c; } .s-info { background: var(--info); }
+  .val { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+  .pts { font-family: var(--mono); font-size: 12.5px; min-width: 34px; text-align: right; }
+  a { color: #9cc9ff; text-decoration: none; } a:hover { text-decoration: underline; }
+  .meta { display: grid; gap: 8px; margin-top: 18px; font-size: 14px; }
+  .meta div span:first-child { color: var(--muted); display: inline-block; min-width: 120px; }
+  .pay { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+  .pay p { margin: 0 0 10px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { form { flex-direction: column; } .head { align-items: flex-start; } ul.flags li { grid-template-columns: 18px 1fr auto auto; } ul.flags li .src { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rug<span>-Scout</span></h1>
+    <p>Rug-risk checks for Solana tokens, every verdict tied to a CoinGecko onchain data point.</p>
+  </header>
+
+  <div class="banner" id="judge" hidden>Judge Mode is on: scans are free. Paying 0.02 USDC on Solana is optional and shows the paid flow.</div>
+
+  <form id="form" autocomplete="off">
+    <input id="token" name="token" placeholder="Solana token mint address" spellcheck="false" aria-label="Solana token mint address">
+    <button class="primary" id="scanBtn" type="submit">Scan</button>
+    <button id="scoutBtn" type="button" title="Scan the newest Solana pools">Scout new pools</button>
+  </form>
+  <div class="row" aria-label="Examples">
+    <span class="mono">Try:</span>
+    <button class="chip" type="button" data-token="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+    <button class="chip" type="button" data-token="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+    <button class="chip" type="button" data-token="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC (issuer-controlled, by design)</button>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <section class="card" id="result" hidden>
+    <div class="head">
+      <div class="score" id="scoreRing"><div><b id="score">–</b><small>/ 100</small></div></div>
+      <div>
+        <p class="name" id="name"></p>
+        <span class="tier" id="tier"></span>
+        <div class="mono" id="address"></div>
+        <div class="mono" id="coverage"></div>
+      </div>
+    </div>
+    <ul class="flags" id="flags"></ul>
+    <pre class="memo" id="memo"></pre>
+    <div class="meta">
+      <div><span>Top pool</span><span id="pool">–</span></div>
+      <div><span>Network now</span><span id="congestion">–</span></div>
+      <div><span>Access</span><span id="access">–</span></div>
+    </div>
+    <div class="pay" id="payBox" hidden>
+      <p id="payText"></p>
+      <button class="primary" id="payBtn" type="button">Pay with Phantom</button>
+    </div>
+  </section>
+
+  <section class="card" id="scout" hidden>
+    <table>
+      <thead><tr><th>Token</th><th>Score</th><th>Why</th><th></th></tr></thead>
+      <tbody id="scoutRows"></tbody>
+    </table>
+    <div class="mono" id="scoutSource" style="margin-top:10px"></div>
+  </section>
+
+  <footer>
+    Data provided by <a href="https://www.coingecko.com/en/api" rel="noopener" target="_blank">CoinGecko</a> (onchain / GeckoTerminal) and Solana RPC.
+    Built during the Long Tail hackathon, December 2026. Not financial advice.
+  </footer>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const TIER = { high: "HIGH RISK", caution: "CAUTION", low: "LOW RISK", unverified: "UNVERIFIED" };
+const SAFE_LINK = /^https:\/\/(www\.)?(geckoterminal\.com|coingecko\.com|solscan\.io)\//;
+const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+let health = null;
+let current = null;  // last scanned token
+
+function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+function link(href, text) {
+  if (!href || !SAFE_LINK.test(href)) return el("span", text);
+  const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a;
+}
+function setStatus(text, isError = false) { $("status").textContent = text; $("status").className = "status" + (isError ? " error" : ""); }
+function usd(v) { return v == null ? "no data" : "$" + Math.round(v).toLocaleString("en-US"); }
+
+async function api(path, headers = {}) {
+  const res = await fetch(path, { headers });
+  let body = null;
+  try { body = await res.json(); } catch { body = { message: "unreadable response" }; }
+  return { status: res.status, body };
+}
+
+function render(r) {
+  current = r.token;
+  $("result").hidden = false;
+  $("score").textContent = r.risk.score;
+  const tier = r.risk.tier;
+  $("scoreRing").className = "score t-" + tier;
+  $("scoreRing").style.borderColor = getComputedStyle(document.documentElement).getPropertyValue("--" + tier).trim();
+  $("tier").textContent = TIER[tier] || tier;
+  $("tier").className = "tier t-" + tier;
+  $("name").textContent = [r.symbol ? "$" + r.symbol : null, r.name].filter(Boolean).join(" · ") || "Unknown token";
+  $("address").textContent = r.token;
+  $("coverage").textContent = `${r.coverage.known}/${r.coverage.total} checks had data` + (r.data_errors && r.data_errors.length ? ` · missing: ${r.data_errors.join(", ")}` : "");
+
+  const list = $("flags"); list.replaceChildren();
+  for (const f of r.flags) {
+    const li = el("li");
+    li.append(el("span", null, "dot s-" + f.status), el("span", f.label), el("span", f.value ?? "no data", "val"),
+      el("span", f.points ? "+" + f.points : "0", "pts"));
+    const src = link(f.source_url, "source"); src.classList.add("src"); li.append(src);
+    li.title = f.status === "unknown" ? "No data: not counted as safe or risky" : f.status;
+    list.append(li);
+  }
+  $("memo").textContent = r.memo;
+
+  const pool = $("pool"); pool.replaceChildren();
+  if (r.top_pool) {
+    pool.append(link(r.links.geckoterminal_top_pool, r.top_pool.name || r.top_pool.address),
+      document.createTextNode(` · ${r.top_pool.dex || "dex"} · reserve ${usd(r.top_pool.reserve_usd)}`));
+  } else pool.textContent = "no pools found";
+
+  const c = r.congestion;
+  const p75 = c?.p75_microlamports_per_cu;
+  $("congestion").textContent = !c ? "not requested"
+    : [c.level[0].toUpperCase() + c.level.slice(1), p75 != null ? `p75 priority fee ${p75.toLocaleString("en-US")} µ-lamports/CU` : null, c.advice].filter(Boolean).join(" · ");
+
+  const access = $("access"); access.replaceChildren();
+  if (r.access?.mode === "paid" && r.access.payment) {
+    const p = r.access.payment;
+    access.append(document.createTextNode(`paid ${(Number(p.amount_atomic) / 1e6).toFixed(2)} USDC · `), link(p.explorer, "view transaction"));
+  } else access.textContent = r.access?.mode === "judge" ? "free (Judge Mode)" : "–";
+
+  const canPay = health?.payments?.configured;
+  $("payBox").hidden = !canPay || r.access?.mode === "paid";
+  if (canPay) $("payText").textContent = `Pay ${health.payments.price_usdc} USDC on Solana for this scan. The payment carries the memo rugscout:${r.token}, so it only unlocks this token, once.`;
+}
+
+async function scan(token, headers = {}) {
+  $("scanBtn").disabled = true; setStatus("Checking CoinGecko onchain data…");
+  try {
+    const { status, body } = await api(`/v1/scan?token=${encodeURIComponent(token)}`, headers);
+    if (status === 200) { render(body); setStatus(""); return { status, body }; }
+    if (status === 402) {
+      current = token;
+      $("result").hidden = true;
+      setStatus(body.message || "Payment required");
+      if (health?.payments?.configured) { $("payBox").hidden = false; $("result").hidden = false; renderPending(token); }
+      return { status, body };
+    }
+    setStatus(body.message || `Error ${status}`, true);
+    return { status, body };
+  } catch (e) {
+    setStatus("Network error: " + e.message, true);
+    return { status: 0, body: {} };
+  } finally { $("scanBtn").disabled = false; }
+}
+
+function renderPending(token) {
+  $("score").textContent = "?"; $("tier").textContent = "PAYMENT REQUIRED"; $("tier").className = "tier t-unverified";
+  $("name").textContent = "Scan locked"; $("address").textContent = token; $("coverage").textContent = "";
+  $("flags").replaceChildren(); $("memo").textContent = ""; for (const id of ["pool", "congestion", "access"]) $(id).textContent = "–"; $("payText").textContent = `Pay ${health.payments.price_usdc} USDC on Solana to unlock this scan.`;
+}
+
+async function pay() {
+  const provider = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
+  if (!provider) { setStatus("Phantom wallet not found. Install it, or use Judge Mode.", true); return; }
+  if (!current) return;
+  $("payBtn").disabled = true;
+  try {
+    setStatus("Preparing the USDC payment…");
+    const info = await api(`/v1/pay/info?token=${encodeURIComponent(current)}`);
+    if (info.status !== 200 || !info.body.payments_configured || !info.body.recent_blockhash) throw new Error(info.body.message || "payment info unavailable");
+    const p = info.body.payment;
+
+    const { Buffer } = await import("https://esm.sh/buffer@6.0.3");
+    globalThis.Buffer ??= Buffer;
+    const web3 = await import("https://esm.sh/@solana/web3.js@1.98.0");
+    const spl = await import("https://esm.sh/@solana/spl-token@0.4.9");
+
+    const { publicKey } = await provider.connect();
+    const mint = new web3.PublicKey(p.mint), receiver = new web3.PublicKey(p.receiver);
+    const source = spl.getAssociatedTokenAddressSync(mint, publicKey);
+    const dest = spl.getAssociatedTokenAddressSync(mint, receiver);
+    const tx = new web3.Transaction({ feePayer: publicKey, recentBlockhash: info.body.recent_blockhash });
+    tx.add(
+      spl.createAssociatedTokenAccountIdempotentInstruction(publicKey, dest, receiver, mint),
+      spl.createTransferCheckedInstruction(source, mint, dest, publicKey, BigInt(p.amount_atomic), p.decimals),
+      new web3.TransactionInstruction({ keys: [], programId: new web3.PublicKey(MEMO_PROGRAM), data: Buffer.from(p.memo, "utf8") }),
+    );
+    setStatus("Approve the payment in Phantom…");
+    const { signature } = await provider.signAndSendTransaction(tx);
+
+    for (let i = 0; i < 20; i++) {
+      setStatus(`Payment sent. Waiting for Solana to confirm (${i * 2}s)…`);
+      const { status, body } = await scan(current, { "X-Payment-Signature": signature });
+      if (status === 200) { setStatus("Paid scan unlocked."); return; }
+      if ((status === 402 || status === 503) && body.retryable) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+      throw new Error(body.message || "payment not accepted");
+    }
+    throw new Error(`Not confirmed yet. Your payment is safe: retry with signature ${signature}`);
+  } catch (e) {
+    setStatus(e.message || String(e), true);
+  } finally { $("payBtn").disabled = false; }
+}
+
+async function scoutNew() {
+  $("scoutBtn").disabled = true; setStatus("Scouting the newest Solana pools…");
+  try {
+    const { status, body } = await api("/v1/new-pools?limit=6");
+    if (status !== 200) { setStatus(body.message || `Error ${status}`, true); return; }
+    const rows = $("scoutRows"); rows.replaceChildren();
+    for (const r of body.results) {
+      const tr = el("tr");
+      const risks = r.flags.filter((f) => f.status === "risk").slice(0, 2).map((f) => f.label).join("; ") || (r.risk.tier === "unverified" ? "not enough data" : "no red flags with data");
+      const btn = el("button", "Open", "chip"); btn.type = "button"; btn.onclick = () => { $("token").value = r.token; scan(r.token); };
+      tr.append(el("td", r.symbol ? "$" + r.symbol : r.token.slice(0, 6) + "…"), el("td", `${r.risk.score} · ${TIER[r.risk.tier]}`), el("td", risks), el("td"));
+      tr.lastChild.append(btn);
+      rows.append(tr);
+    }
+    if (!body.results.length) { const tr = el("tr"); tr.append(el("td", "No new tokens right now.")); rows.append(tr); }
+    $("scoutSource").textContent = `Source: CoinGecko ${body.source} · ${body.pools_seen} pools seen`;
+    $("scout").hidden = false; setStatus("");
+  } catch (e) { setStatus("Network error: " + e.message, true); }
+  finally { $("scoutBtn").disabled = false; }
+}
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); const t = $("token").value.trim(); if (t) scan(t); });
+$("scoutBtn").addEventListener("click", scoutNew);
+$("payBtn").addEventListener("click", pay);
+document.querySelectorAll("[data-token]").forEach((b) => b.addEventListener("click", () => { $("token").value = b.dataset.token; scan(b.dataset.token); }));
+
+api("/health").then(({ body }) => { health = body; $("judge").hidden = !body.judge_mode; }).catch(() => {});
+const fromUrl = new URLSearchParams(location.search).get("token");
+if (fromUrl) { $("token").value = fromUrl; scan(fromUrl); }
+</script>
+</body>
+</html>
