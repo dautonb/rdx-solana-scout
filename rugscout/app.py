@@ -122,7 +122,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         given = request.headers.get("x-judge-token", "")
         return hmac.compare_digest(given.encode(), settings.judge_token.encode())
 
-    async def access(request: Request, subject: str) -> Union[Response, Tuple[str, Optional[PaymentCheck]]]:
+    async def access(request: Request, subject: str, judge_mode_ok: bool = True) -> Union[Response, Tuple[str, Optional[PaymentCheck]]]:
         signature = request.headers.get("x-payment-signature", "").strip()
         if signature:
             if not settings.payments_configured:
@@ -135,7 +135,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             if not check.ok:
                 return payment_required(subject, check.reason, retryable=check.retryable)
             return "paid", check
-        if settings.judge_mode or judge_header_ok(request):
+        if (judge_mode_ok and settings.judge_mode) or judge_header_ok(request):
             if not free_limiter.allow(_client_ip(request)):
                 return _error(429, "rate_limited", "Judge Mode allows 30 free requests per minute. Wait a moment.")
             return "judge", None
@@ -214,11 +214,11 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         return stamp(result, "free", None)
 
     async def deep_scan(request: Request) -> Response:
-        """Paid tier (free in Judge Mode): the scan plus sell pressure, top holders and every pool."""
+        """Paid tier, always (Judge Mode does not unlock it): the scan plus sell pressure, top holders and every pool."""
         token = request.query_params.get("token", "").strip()
         if not is_valid_address(token):
             return _error(422, "invalid_input", "token must be a Solana mint address (base58, 32-44 characters)")
-        granted = await access(request, token)
+        granted = await access(request, token, judge_mode_ok=False)
         if isinstance(granted, Response):
             return granted
         mode, check = granted

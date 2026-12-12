@@ -195,7 +195,7 @@ def test_basic_scan_is_free_even_without_judge_mode():
     assert status == 200 and headers["x-access"] == "free" and "deep" not in body
 
 
-def test_deep_scan_in_judge_mode_has_extras():
+def test_deep_scan_is_always_paid_and_has_extras():
     r = routes()
     dev = "Dev" + "1" * 41
     r[f"/pools/{RUG_POOL}/trades"] = {"data": [
@@ -203,9 +203,11 @@ def test_deep_scan_in_judge_mode_has_extras():
         {"attributes": {"tx_from_address": "Buyer", "from_token_address": "W", "to_token_address": RUG, "volume_in_usd": "100"}}]}
     r[f"/tokens/{RUG}/top_holders"] = {"data": {"attributes": {"holders": [{"address": dev, "percentage": "12.5", "label": None}]}}}
     app, _ = build(r, RPC, judge_mode=True)
-    status, headers, body = call(app, "/v1/deep-scan", f"token={RUG}")
+    assert call(app, "/v1/deep-scan", f"token={RUG}")[0] == 402  # Judge Mode does not unlock the paid tier
+    status, headers, body = call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})
     deep = body["deep"]
-    assert status == 200 and headers["x-access"] == "judge" and deep["unavailable"] == []
+    assert status == 200 and headers["x-access"] == "paid" and deep["unavailable"] == []
+    assert body["access"]["payment"]["verified"] is True
     assert deep["sell_pressure"]["sell_share_pct"] == 90.0 and deep["sell_pressure"]["top_sellers"][0]["creator"] is True
     assert deep["top_holders"][0] == {"rank": 1, "wallet": dev, "pct": 12.5, "label": None, "creator": True}
     assert deep["pools"][0]["pool"] == RUG_POOL and deep["pools"][0]["url"].endswith(RUG_POOL)

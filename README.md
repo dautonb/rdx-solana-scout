@@ -8,7 +8,7 @@ Built for the long tail: the thousands of fresh Solana tokens with no CEX listin
 
 ## Try it as a judge (2 minutes)
 
-Judge Mode is **on by default**: every scan is free, no wallet needed.
+**Scan** is free for everyone, no wallet needed. **Deep scan** always costs 0.02 USDC on Solana (Judge Mode does not unlock it); to try it, connect a wallet holding a little USDC, or ask us for a judge token (see `JUDGE_TOKEN`).
 
 ```bash
 git clone <this repo> && cd rug-scout
@@ -40,7 +40,7 @@ curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1
 | **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
 | **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
 | **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
-| **Pay** | Without Judge Mode, a Deep scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the page's **Deep scan** button does it with the connected wallet), then retries with the transaction signature. In Judge Mode Deep scans are free, and the page offers to pay anyway to show the flow. |
+| **Pay** | Without Judge Mode, a Deep scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the page's **Deep scan** button does it with the connected wallet), then retries with the transaction signature. Judge Mode never makes Deep scan free. |
 
 ## Track record: does the score predict rugs?
 
@@ -89,7 +89,7 @@ claude mcp add rug-scout \
   -- python -m rugscout.mcp_server
 ```
 
-Use a **dedicated wallet** holding a few USDC and a little SOL for fees. The key stays on your machine and is only used to sign USDC payments to the API's receiver. `RUGSCOUT_ALWAYS_PAY=1` pays even when the API runs in Judge Mode, to show the paid flow.
+Use a **dedicated wallet** holding a few USDC and a little SOL for fees. The key stays on your machine and is only used to sign USDC payments to the API's receiver.
 
 ## Scoring
 
@@ -167,15 +167,15 @@ While the transaction is not visible yet, the API answers `402` with `"retryable
 | `GET /` | free | the web page |
 | `GET /health` | free | version, Judge Mode, payment config (no secrets) |
 | `GET /v1/scan?token=&congestion=1` | free (30/min per client) | `congestion=0` skips the priority-fee lookup |
-| `GET /v1/deep-scan?token=` | paid or Judge Mode | sell pressure, top sellers, top 10 holders, every pool |
-| `GET /v1/new-pools?limit=5` | paid or Judge Mode | `limit` 1–10; memo `rugscout:new-pools` |
+| `GET /v1/deep-scan?token=` | paid (or `X-Judge-Token`) | sell pressure, top sellers, top 10 holders, every pool |
+| `GET /v1/new-pools?limit=5` | free in Judge Mode, else paid | `limit` 1–10; memo `rugscout:new-pools` |
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
 | `GET /v1/track-record` | free | hourly track-record summary |
 | `GET /v1/chart?pool=&token=` | free | price and volume candles for the chart |
 | `GET /v1/wallet?owner=` | free | a wallet's USDC balance and SPL tokens (Solana RPC `getTokenAccountsByOwner`, both token programs), named and valued with CoinGecko |
 
-Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to CoinGecko, `402` payment required, `429` Judge Mode rate limit, `502`/`503` upstream unavailable (`"retryable": true`).
+Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to CoinGecko, `402` payment required, `429` rate limit on free routes, `502`/`503` upstream unavailable (`"retryable": true`).
 
 ## Deploy
 
@@ -188,8 +188,8 @@ Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to 
 | `COINGECKO_API_KEY` | – | required |
 | `COINGECKO_BASE_URL` | pro host | Demo keys: `https://api.coingecko.com/api/v3` |
 | `SOLANA_RPC_URL` | public mainnet RPC | use a keyed RPC in production |
-| `JUDGE_MODE` | `1` | `0` to require payment |
-| `JUDGE_TOKEN` | – | with `JUDGE_MODE=0`, header `X-Judge-Token` still gets free access |
+| `JUDGE_MODE` | `1` | makes *Scout new pools* free; `0` to charge for it. Never unlocks Deep scan |
+| `JUDGE_TOKEN` | – | a secret you can hand to judges: header `X-Judge-Token` gets free access to paid routes, Deep scan included |
 | `RECEIVER_WALLET` | – | your wallet's public address; enables paid mode |
 | `PRICE_USDC` | `0.02` | |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | – | single-use payments across instances; brief de-duplication |
@@ -203,7 +203,7 @@ Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to 
 - Token and pool addresses are checked as base58 before they reach any URL path.
 - Outbound HTTP does not follow redirects. Error responses are generic; details go to the server log only.
 - A request carrying `X-Payment-Signature` is always treated as paid, even in Judge Mode, so a bad payment is never silently accepted.
-- Judge Mode is rate-limited per client (30 requests a minute per instance).
+- Free routes are rate-limited per client (30 requests a minute per instance).
 - The page renders all token data as text (token names are attacker-controlled) and only links to GeckoTerminal, CoinGecko and Solscan.
 
 ## Tests

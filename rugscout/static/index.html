@@ -28,11 +28,26 @@
   .menu .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
   .menu .foot .note { margin: 0; }
   button.small { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
-  button.deep { background: #1d2a1b; border-color: #3d6a35; color: #cfe9c8; font-weight: 600; }
+  button.deep { background: linear-gradient(90deg, #9945ff, #14f195); color: #0b0b12; border: 0; font-weight: 700;
+                 box-shadow: 0 6px 22px rgba(153, 69, 255, .35); }
+  button.deep:hover { filter: brightness(1.08); }
+  button.deep.big { width: 100%; padding: 14px 18px; font-size: 16px; }
   .paynote { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
   .paynote button { background: none; border: 0; padding: 0; color: #9cc9ff; font-size: 13px; }
-  .teaser { margin-top: 18px; padding: 14px; border: 1px dashed #3d6a35; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .teaser p { margin: 0; color: var(--muted); font-size: 14px; }
+  .teaser { margin-top: 20px; padding: 18px; border-radius: 14px; border: 1px solid #4b3a7a;
+            background: linear-gradient(160deg, rgba(153, 69, 255, .14), rgba(20, 241, 149, .06)); }
+  .lockhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .lockhead b { font-size: 18px; } .lockhead .price { font: 700 18px var(--mono); color: #b9f7dc; }
+  ul.locked { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+  ul.locked li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+  ul.locked li span { display: block; color: var(--muted); font-size: 13px; }
+  .skel { display: grid; gap: 7px; margin: 0 0 16px; }
+  .skel i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #232a35, #2d3542, #232a35); }
+  .skel i:nth-child(2) { width: 82%; } .skel i:nth-child(3) { width: 64%; }
+  .teaser .note { text-align: center; }
+  .paid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px;
+          background: #12261a; border: 1px solid #2f5a3a; color: #cfe9c8; font-size: 14px; }
+  .paid b { color: #8bf0b8; }
   .teaser[hidden], .deepbox[hidden] { display: none; }
   .deepbox { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .deepbox h3 { margin: 0; font-size: 17px; }
@@ -133,15 +148,13 @@
     </div>
   </header>
 
-  <div class="banner" id="judge" hidden>Judge Mode is on: Deep scans are free too. Paying 0.02 USDC on Solana is optional and shows the paid flow.</div>
-
   <form id="form" autocomplete="off">
     <input id="token" name="token" placeholder="Solana token mint address" spellcheck="false" aria-label="Solana token mint address">
     <button class="primary" id="scanBtn" type="submit">Scan</button>
-    <button class="deep" id="deepBtn" type="button" title="Who is selling right now, top 10 holders, every pool">Deep scan · 0.02 USDC</button>
+    <button class="deep" id="deepBtn" type="button" title="Who is selling right now, top 10 holders, every pool">🔓 Deep scan · 0.02 USDC</button>
     <button id="scoutBtn" type="button" title="Scan the newest Solana pools">Scout new pools</button>
   </form>
-  <p class="paynote" id="payNote">Scan is free. <b>Deep scan</b> adds who is selling right now, the top 10 holders and every pool, paid in USDC on Solana from your wallet.</p>
+  <p class="paynote" id="payNote">Scan is free. <b>Deep scan</b> (<span class="price-text">0.02</span> USDC, paid on Solana from your wallet) adds who is selling right now, the top 10 holders and every pool.</p>
   <div class="row" aria-label="Examples">
     <span class="mono">Try:</span>
     <button class="chip" type="button" data-token="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
@@ -178,11 +191,19 @@
       <div><span>Access</span><span id="access">–</span></div>
     </div>
     <div class="teaser" id="teaser" hidden>
-      <p><b>Who is selling right now?</b> Deep scan shows the top sellers in the last 24h (creator flagged), buy/sell pressure, the top 10 holders and every pool.</p>
-      <button class="deep" id="teaserBtn" type="button">Deep scan · 0.02 USDC</button>
+      <div class="lockhead"><b>🔒 Deep scan</b><span class="price"><span class="price-text">0.02</span> USDC</span></div>
+      <ul class="locked">
+        <li><span>📉</span><div><b>Who is selling right now</b><span>Top sellers in the top pool's recent trades, the creator wallet flagged, buy vs sell pressure</span></div></li>
+        <li><span>👥</span><div><b>Top 10 holders</b><span>Each wallet with its share of supply and label, the creator flagged</span></div></li>
+        <li><span>🏊</span><div><b>Every pool</b><span>DEX, liquidity, 24h volume and age of each pool</span></div></li>
+      </ul>
+      <div class="skel" aria-hidden="true"><i></i><i></i><i></i></div>
+      <button class="deep big" id="teaserBtn" type="button">Unlock for <span class="price-text">0.02</span> USDC</button>
+      <div class="note">Paid in USDC on Solana from your connected wallet. The payment is bound to this token and verified on-chain.</div>
     </div>
     <div class="deepbox" id="deep" hidden>
-      <div class="dhead"><h3>Deep scan</h3><span class="mono" id="receipt"></span></div>
+      <div class="paid" id="receipt" hidden></div>
+      <div class="dhead"><h3>Deep scan</h3></div>
       <h4>Sell pressure</h4>
       <div id="pressureText"></div>
       <div class="pressure" id="pressureBar"></div>
@@ -310,10 +331,13 @@ function ageText(h) { return h == null ? "–" : h < 72 ? `${Math.round(h)}h` : 
 
 function renderDeep(r) {
   const d = r.deep;
-  const receipt = $("receipt"); receipt.replaceChildren();
-  if (r.access?.mode === "paid" && r.access.payment) {
-    receipt.append(document.createTextNode(`Paid ${(Number(r.access.payment.amount_atomic) / 1e6).toFixed(2)} USDC on Solana · `), link(r.access.payment.explorer, "transaction ↗"));
-  } else receipt.textContent = r.access?.mode === "judge" ? "Free in Judge Mode" : "";
+  const receipt = $("receipt"); receipt.replaceChildren(); receipt.hidden = true;
+  const pay = r.access?.payment;
+  if (r.access?.mode === "paid" && pay) {
+    receipt.append(el("b", "✓ Paid report"), document.createTextNode(`${(Number(pay.amount_atomic) / 1e6).toFixed(2)} USDC on Solana, verified on-chain by Rug-Scout · payer ${pay.payer ? pay.payer.slice(0, 4) + "…" + pay.payer.slice(-4) : "?"} ·`),
+      link(pay.explorer, "view transaction ↗"));
+    receipt.hidden = false;
+  }
 
   const sp = d.sell_pressure;
   const sellers = $("sellerRows"); sellers.replaceChildren(); $("pressureBar").replaceChildren();
@@ -369,20 +393,12 @@ async function scan(token, headers = {}) {
 
 function deepButtons(disabled) { for (const id of ["deepBtn", "teaserBtn"]) $(id).disabled = disabled; }
 
-async function deepScan(forcePay = false) {
+async function deepScan() {
   const token = $("token").value.trim() || current;
-  if (!token) { setStatus("Enter a token mint address first.", true); return; }
+  if (!token) { setStatus("Enter a token mint address first.", true); $("token").focus(); return; }
   current = token;
   deepButtons(true);
-  try {
-    if (!forcePay) {
-      setStatus("Running the deep scan…");
-      const { status, body } = await api(`/v1/deep-scan?token=${encodeURIComponent(token)}`);
-      if (status === 200) { render(body); setStatus(""); $("deep").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-      if (status !== 402) { setStatus(body.message || `Error ${status}`, true); return; }
-    }
-    await pay(token);
-  } finally { deepButtons(false); }
+  try { await pay(token); } finally { deepButtons(false); }
 }
 
 async function pay(token) {
@@ -450,8 +466,8 @@ async function scoutNew() {
 
 $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = $("token").value.trim(); if (t) scan(t); });
 $("scoutBtn").addEventListener("click", scoutNew);
-$("deepBtn").addEventListener("click", () => deepScan(false));
-$("teaserBtn").addEventListener("click", () => deepScan(false));
+$("deepBtn").addEventListener("click", deepScan);
+$("teaserBtn").addEventListener("click", deepScan);
 document.querySelectorAll("[data-token]").forEach((b) => b.addEventListener("click", () => { $("token").value = b.dataset.token; scan(b.dataset.token); }));
 
 // ---------------------------------------------------------------- holders and chart
@@ -644,14 +660,9 @@ loadTrack();
 
 api("/health").then(({ body }) => {
   health = body;
-  $("judge").hidden = !body.judge_mode;
   const price = body.payments?.price_usdc || "0.02";
-  for (const id of ["deepBtn", "teaserBtn"]) $(id).textContent = body.judge_mode ? "Deep scan · free for judges" : `Deep scan · ${price} USDC`;
-  if (body.judge_mode && body.payments?.configured) {
-    const btn = el("button", `Pay ${price} USDC anyway to test the Solana flow`); btn.type = "button";
-    btn.onclick = () => deepScan(true);
-    $("payNote").append(document.createTextNode(" "), btn);
-  }
+  document.querySelectorAll(".price-text").forEach((n) => { n.textContent = price; });
+  $("deepBtn").textContent = `🔓 Deep scan · ${price} USDC`;
 }).catch(() => {});
 const fromUrl = new URLSearchParams(location.search).get("token");
 if (fromUrl) { $("token").value = fromUrl; scan(fromUrl); }
