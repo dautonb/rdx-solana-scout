@@ -1,0 +1,52 @@
+name: Rug-Scout track record
+
+# Every hour: score the newest Solana tokens, look again at tokens first seen 24h ago,
+# and commit the data to the `track-record` branch (append-only, so the history is auditable).
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: track-record
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Open the track-record branch
+        run: |
+          if git fetch --depth 1 origin track-record:track-record 2>/dev/null; then
+            git worktree add data track-record
+          else
+            git worktree add --orphan -b track-record data
+          fi
+
+      - name: Collect
+        run: python scripts/track.py --dir data/track
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Commit
+        working-directory: data
+        run: |
+          git config user.name "rug-scout-tracker"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add track
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "track: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin track-record
