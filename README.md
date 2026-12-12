@@ -35,11 +35,12 @@ curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1
 
 | | |
 |---|---|
-| **Scan** | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, the deepest pool, and the current Solana priority-fee level for that pool. |
+| **Scan** (free) | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, holder distribution, a price chart, the deepest pool, and the current Solana priority-fee level for that pool. |
+| **Deep scan** (0.02 USDC) | `GET /v1/deep-scan?token=<mint>`: the scan plus **who is selling right now** (buy/sell pressure and the top sellers in the top pool's recent trades, creator wallet flagged), the **top 10 holders** (creator flagged) and **every pool** with its liquidity, volume and age. |
 | **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
 | **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
 | **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
-| **Pay** | Without Judge Mode, a scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the web page does it with Phantom), then retries with the transaction signature. |
+| **Pay** | Without Judge Mode, a Deep scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the page's **Deep scan** button does it with the connected wallet), then retries with the transaction signature. In Judge Mode Deep scans are free, and the page offers to pay anyway to show the flow. |
 
 ## Track record: does the score predict rugs?
 
@@ -70,7 +71,8 @@ Each token is alerted once. Scans also read the top pool's recent trades: a crea
 
 | Tool | |
 |---|---|
-| `scan_token(token, payment_signature?)` | score, tier, each risk with its CoinGecko source link |
+| `scan_token(token)` | free: score, tier, each risk with its CoinGecko source link |
+| `deep_scan_token(token, payment_signature?)` | paid: plus who is selling, top holders, every pool |
 | `scout_new_pools(limit?, payment_signature?)` | newest Solana pools, riskiest first |
 | `track_record()` | how past calls turned out, and live alerts |
 | `spending()` | payer wallet, USDC spent, budget, payments with explorer links |
@@ -147,12 +149,12 @@ Scans are cached for 5 minutes per instance to spare the rate limit.
 ### Paying from any client
 
 ```text
-GET /v1/scan?token=<mint>
+GET /v1/deep-scan?token=<mint>
 → 402 {"error":"payment_required","payment":{"mint":"EPjF…","amount_atomic":"20000","receiver":"<wallet>","memo":"rugscout:<mint>", …}}
 
 Send amount_atomic USDC (6 decimals) to receiver, with the memo, from any Solana wallet.
 
-GET /v1/scan?token=<mint>   with header   X-Payment-Signature: <transaction signature>
+GET /v1/deep-scan?token=<mint>   with header   X-Payment-Signature: <transaction signature>
 → 200 {… "access":{"mode":"paid","payment":{"verified":true,"explorer":"https://solscan.io/tx/…"}}}
 ```
 
@@ -164,7 +166,8 @@ While the transaction is not visible yet, the API answers `402` with `"retryable
 |---|---|---|
 | `GET /` | free | the web page |
 | `GET /health` | free | version, Judge Mode, payment config (no secrets) |
-| `GET /v1/scan?token=&congestion=1` | paid or Judge Mode | `congestion=0` skips the priority-fee lookup |
+| `GET /v1/scan?token=&congestion=1` | free (30/min per client) | `congestion=0` skips the priority-fee lookup |
+| `GET /v1/deep-scan?token=` | paid or Judge Mode | sell pressure, top sellers, top 10 holders, every pool |
 | `GET /v1/new-pools?limit=5` | paid or Judge Mode | `limit` 1–10; memo `rugscout:new-pools` |
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
@@ -217,7 +220,7 @@ The tests use fixtures shaped like the documented CoinGecko and Solana RPC respo
 ```
 api/index.py            Vercel entry point
 rugscout/coingecko.py   CoinGecko onchain client and parsers
-rugscout/scoring.py     the eight checks, tiers and memo
+rugscout/scoring.py     the checks, tiers and memo
 rugscout/solana_pay.py  on-chain USDC payment verification
 rugscout/congestion.py  priority-fee levels
 rugscout/wallet.py      a wallet's SPL holdings from Solana RPC

@@ -26,8 +26,9 @@ from .solana_tx import Keypair
 INSTRUCTIONS = (
     "Rug-Scout checks Solana tokens for rug-pull risk using CoinGecko onchain data. Call scan_token before buying "
     "or swapping into an unfamiliar Solana token and report its tier, score and the listed risks, citing the source "
-    "links. A tier of 'unverified' means not enough data, never 'safe'. Scans may cost 0.02 USDC, paid from the "
-    "configured wallet within its budget; check spending() if unsure."
+    "links. A tier of 'unverified' means not enough data, never 'safe'. scan_token is free; use deep_scan_token "
+    "(0.02 USDC, paid from the configured wallet within its budget) before a sizeable trade, to see who is selling "
+    "and who holds the supply. Check spending() if unsure."
 )
 
 
@@ -71,6 +72,8 @@ def compact_scan(result: Dict[str, Any]) -> Dict[str, Any]:
     }
     if result.get("access"):
         out["access"] = result["access"]
+    if result.get("deep"):
+        out["deep"] = result["deep"]
     return out
 
 
@@ -83,11 +86,16 @@ def create_server(client: RugScoutClient):
     server = Server("rug-scout", instructions=INSTRUCTIONS)
 
     @server.tool()
-    async def scan_token(token: str, payment_signature: Optional[str] = None) -> Dict[str, Any]:
-        """Rug-risk scan of a Solana token (mint address): 0-100 score, tier, each risk with its CoinGecko source.
-        Pays 0.02 USDC automatically if a payer wallet is configured; otherwise returns payment instructions,
-        and you can call again with payment_signature after paying."""
-        return compact_scan(await client.scan(token.strip(), payment_signature))
+    async def scan_token(token: str) -> Dict[str, Any]:
+        """Free rug-risk scan of a Solana token (mint address): 0-100 score, tier, each risk with its CoinGecko source."""
+        return compact_scan(await client.scan(token.strip()))
+
+    @server.tool()
+    async def deep_scan_token(token: str, payment_signature: Optional[str] = None) -> Dict[str, Any]:
+        """Paid deep scan (0.02 USDC on Solana): the scan plus who is selling right now (top sellers, creator sales,
+        buy/sell pressure), the top 10 holders and every pool. Pays automatically if a payer wallet is configured;
+        otherwise returns payment instructions, and you can call again with payment_signature after paying."""
+        return compact_scan(await client.deep_scan(token.strip(), payment_signature))
 
     @server.tool()
     async def scout_new_pools(limit: int = 5, payment_signature: Optional[str] = None) -> Dict[str, Any]:

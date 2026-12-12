@@ -16,6 +16,7 @@ from .coingecko import CoinGeckoClient, TokenFacts, is_valid_address
 from .config import Settings
 from .congestion import fetch_congestion
 from .wallet import fetch_holdings
+from .deep import holders_table, pools_table, sell_pressure
 from .http import GetJSON, PostJSON, UpstreamError, http_get_json
 from .scoring import score_token
 from .solana_pay import (
@@ -148,6 +149,24 @@ class RugScout:
     async def release_payment(self, signature: str) -> None:
         """Make a claimed payment usable again (the paid request failed on our side)."""
         await self.claims.release(self._paid_key(signature))
+
+    async def deep_scan(self, token: str) -> Dict[str, Any]:
+        """The paid tier: the scan plus who is selling right now, the top 10 holders and every pool."""
+        result = await self.scan(token, with_congestion=True, with_holders=False)
+        creator = (result.get("holders") or {}).get("developer_address")
+        top = result.get("top_pool") or {}
+        trades_call = self.cg.pool_trades(top["address"]) if top.get("address") else asyncio.sleep(0, result=None)
+        trades, holders, pools = await asyncio.gather(
+            trades_call, self.cg.top_holders(token, 10), self.cg.token_pools(token), return_exceptions=True
+        )
+        ok = lambda value: value is not None and not isinstance(value, BaseException)
+        result["deep"] = {
+            "sell_pressure": sell_pressure(trades, token, creator) if ok(trades) else None,
+            "top_holders": holders_table(holders, creator) if ok(holders) else None,
+            "pools": pools_table(pools, self.settings.network) if ok(pools) else None,
+            "unavailable": [name for name, value in (("sell_pressure", trades), ("top_holders", holders), ("pools", pools)) if not ok(value)],
+        }
+        return result
 
     async def chart(self, pool: str, token: Optional[str] = None) -> Dict[str, Any]:
         """Price and volume candles for a pool: 7 days of 4h candles, or 24h of 15-minute candles for a young pool."""

@@ -200,16 +200,30 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         )
 
     async def scan(request: Request) -> Response:
+        """Free tier: score, checks, memo. Rate-limited per client."""
         token = request.query_params.get("token", "").strip()
         if not is_valid_address(token):
             return _error(422, "invalid_input", "token must be a Solana mint address (base58, 32-44 characters)")
         with_congestion = request.query_params.get("congestion", "1").lower() not in {"0", "false", "no"}
+        if not free_limiter.allow(_client_ip(request)):
+            return _error(429, "rate_limited", "Free scans are limited to 30 a minute. Wait a moment.")
+        try:
+            result = await scout.scan(token, with_congestion=with_congestion, with_holders=False)
+        except Exception as exc:
+            return failure(exc)
+        return stamp(result, "free", None)
+
+    async def deep_scan(request: Request) -> Response:
+        """Paid tier (free in Judge Mode): the scan plus sell pressure, top holders and every pool."""
+        token = request.query_params.get("token", "").strip()
+        if not is_valid_address(token):
+            return _error(422, "invalid_input", "token must be a Solana mint address (base58, 32-44 characters)")
         granted = await access(request, token)
         if isinstance(granted, Response):
             return granted
         mode, check = granted
         try:
-            result = await scout.scan(token, with_congestion=with_congestion)
+            result = await scout.deep_scan(token)
         except Exception as exc:
             await release(check)  # we failed, so the payment stays usable for a retry
             return failure(exc)
@@ -271,6 +285,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             Route("/health", health),
             Route("/v1/pay/info", pay_info),
             Route("/v1/scan", scan),
+            Route("/v1/deep-scan", deep_scan),
             Route("/v1/new-pools", new_pools),
             Route("/v1/congestion", congestion),
             Route("/v1/track-record", track_record),

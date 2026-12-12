@@ -147,7 +147,7 @@ def wire_up(judge_mode=False, **client_kw):
 
 def test_agent_pays_and_server_verifies():
     client, chain = wire_up(payer=PAYER)
-    result = asyncio.run(client.scan(RUG))
+    result = asyncio.run(client.deep_scan(RUG))
     assert result["access"]["mode"] == "paid" and result["access"]["payment"]["verified"] is True
     assert result["risk"]["tier"] in {"high", "caution", "low", "unverified"}
     assert chain.balances == {PAYER_ATA: 980_000, RECEIVER_ATA: 20_000}
@@ -156,8 +156,8 @@ def test_agent_pays_and_server_verifies():
 
 def test_budget_stops_spending():
     client, chain = wire_up(payer=PAYER, budget_atomic=30_000)
-    asyncio.run(client.scan(RUG))
-    second = asyncio.run(client.scan(RUG))
+    asyncio.run(client.deep_scan(RUG))
+    second = asyncio.run(client.deep_scan(RUG))
     assert "budget" in second["auto_pay_refused"] and chain.balances[PAYER_ATA] == 980_000
 
 
@@ -172,13 +172,13 @@ def test_price_cap_and_asset_checks():
 
 def test_without_payer_returns_instructions():
     client, chain = wire_up(payer=None)
-    result = asyncio.run(client.scan(RUG))
+    result = asyncio.run(client.deep_scan(RUG))
     assert result["payment_required"]["memo"] == f"rugscout:{RUG}" and chain.balances[PAYER_ATA] == 1_000_000
 
 
 def test_always_pay_in_judge_mode():
     client, chain = wire_up(judge_mode=True, payer=PAYER, always_pay=True)
-    result = asyncio.run(client.scan(RUG))
+    result = asyncio.run(client.deep_scan(RUG))
     assert result["access"]["mode"] == "paid" and chain.balances[RECEIVER_ATA] == 20_000
 
 
@@ -188,7 +188,7 @@ def test_mcp_server_lists_tools_and_scans():
     client, chain = wire_up(judge_mode=True)
     server = create_server(client)
     names = {t.name for t in asyncio.run(server.list_tools())}
-    assert names == {"scan_token", "scout_new_pools", "track_record", "spending"}
+    assert names == {"scan_token", "deep_scan_token", "scout_new_pools", "track_record", "spending"}
 
 
 def test_mcp_scan_tool_call():
@@ -196,7 +196,7 @@ def test_mcp_scan_tool_call():
     from rugscout.mcp_server import create_server
     client, chain = wire_up(judge_mode=False, payer=PAYER)
     server = create_server(client)
-    result = asyncio.run(server.call_tool("scan_token", {"token": RUG}))
+    result = asyncio.run(server.call_tool("deep_scan_token", {"token": RUG}))
     text = json.dumps(result, default=lambda o: getattr(o, "model_dump", lambda: str(o))())
     assert '"tier"' in text and "paid" in text and chain.balances[RECEIVER_ATA] == 20_000
     spent = asyncio.run(server.call_tool("spending", {}))

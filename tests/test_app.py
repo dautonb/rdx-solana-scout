@@ -71,22 +71,22 @@ def test_health_reports_config_without_secrets():
     assert "test-key" not in json.dumps(body)
 
 
-def test_judge_mode_scan_is_free():
+def test_basic_scan_is_free():
     app, _ = build(routes(), RPC, judge_mode=True)
     status, headers, body = call(app, "/v1/scan", f"token={RUG}")
-    assert status == 200 and headers["x-access"] == "judge"
-    assert body["risk"]["tier"] == "high" and body["access"] == {"mode": "judge"}
+    assert status == 200 and headers["x-access"] == "free"
+    assert body["risk"]["tier"] == "high" and body["access"] == {"mode": "free"}
 
 
 def test_judge_token_header():
     app, _ = build(routes(), RPC, judge_token="s3cret")
-    assert call(app, "/v1/scan", f"token={RUG}", {"X-Judge-Token": "wrong"})[0] == 402
-    assert call(app, "/v1/scan", f"token={RUG}", {"X-Judge-Token": "s3cret"})[0] == 200
+    assert call(app, "/v1/deep-scan", f"token={RUG}", {"X-Judge-Token": "wrong"})[0] == 402
+    assert call(app, "/v1/deep-scan", f"token={RUG}", {"X-Judge-Token": "s3cret"})[0] == 200
 
 
 def test_no_payment_gives_402_with_instructions():
     app, _ = build(routes(), RPC)
-    status, _, body = call(app, "/v1/scan", f"token={RUG}")
+    status, _, body = call(app, "/v1/deep-scan", f"token={RUG}")
     assert status == 402 and body["error"] == "payment_required"
     assert body["payment"]["memo"] == f"rugscout:{RUG}"
     assert body["payment"]["amount_atomic"] == "20000"
@@ -94,23 +94,23 @@ def test_no_payment_gives_402_with_instructions():
 
 def test_paid_scan_then_replay_refused():
     app, _ = build(routes(), RPC)
-    status, headers, body = call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})
+    status, headers, body = call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})
     assert status == 200 and headers["x-access"] == "paid"
     assert body["access"]["payment"]["verified"] is True
-    replay = call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})
+    replay = call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})
     assert replay[0] == 402 and "already used" in replay[2]["message"]
 
 
 def test_payment_signature_is_checked_even_in_judge_mode():
     app, _ = build(routes(), RPC, judge_mode=True)
-    status, _, body = call(app, "/v1/scan", f"token={CLEAN}", {"X-Payment-Signature": SIG})  # memo is for RUG
+    status, _, body = call(app, "/v1/deep-scan", f"token={CLEAN}", {"X-Payment-Signature": SIG})  # memo is for RUG
     assert status == 402 and "memo" in body["message"]
 
 
 def test_upstream_errors_are_generic_and_retryable():
     broken = {f"/tokens/{RUG}/info": RuntimeError("boom"), f"/tokens/{RUG}/pools": RuntimeError("boom")}
     app, _ = build(broken, RPC)
-    status, _, body = call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})
+    status, _, body = call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})
     assert status == 502 and body["error"] == "upstream_unavailable" and body["retryable"] is True
     assert "boom" not in json.dumps(body)
 
@@ -119,14 +119,14 @@ def test_failed_scan_releases_the_payment():
     fake = FakeHTTP({f"/tokens/{RUG}/info": RuntimeError("boom"), f"/tokens/{RUG}/pools": RuntimeError("boom")}, RPC)
     scout = RugScout(settings(), get_json=fake.get_json, post_json=fake.post_json, clock=lambda: NOW)
     app = create_app(settings(), scout)
-    assert call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})[0] == 502
+    assert call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})[0] == 502
     fake.routes.update(routes())  # upstream recovers
-    assert call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})[0] == 200
+    assert call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})[0] == 200
 
 
 def test_rpc_down_during_payment_check_is_503_retryable():
     app, _ = build(routes(), {})
-    status, _, body = call(app, "/v1/scan", f"token={RUG}", {"X-Payment-Signature": SIG})
+    status, _, body = call(app, "/v1/deep-scan", f"token={RUG}", {"X-Payment-Signature": SIG})
     assert status == 503 and body["retryable"] is True
 
 
@@ -187,3 +187,25 @@ def test_brief_dedupes_and_unmarks_on_send_failure():
 
     first, second = asyncio.run(run())
     assert "$RUG" in first and "$RUG" not in second and "No new tokens" in second
+
+
+def test_basic_scan_is_free_even_without_judge_mode():
+    app, _ = build(routes(), RPC)
+    status, headers, body = call(app, "/v1/scan", f"token={RUG}")
+    assert status == 200 and headers["x-access"] == "free" and "deep" not in body
+
+
+def test_deep_scan_in_judge_mode_has_extras():
+    r = routes()
+    dev = "Dev" + "1" * 41
+    r[f"/pools/{RUG_POOL}/trades"] = {"data": [
+        {"attributes": {"tx_from_address": dev, "from_token_address": RUG, "to_token_address": "W", "volume_in_usd": "900"}},
+        {"attributes": {"tx_from_address": "Buyer", "from_token_address": "W", "to_token_address": RUG, "volume_in_usd": "100"}}]}
+    r[f"/tokens/{RUG}/top_holders"] = {"data": {"attributes": {"holders": [{"address": dev, "percentage": "12.5", "label": None}]}}}
+    app, _ = build(r, RPC, judge_mode=True)
+    status, headers, body = call(app, "/v1/deep-scan", f"token={RUG}")
+    deep = body["deep"]
+    assert status == 200 and headers["x-access"] == "judge" and deep["unavailable"] == []
+    assert deep["sell_pressure"]["sell_share_pct"] == 90.0 and deep["sell_pressure"]["top_sellers"][0]["creator"] is True
+    assert deep["top_holders"][0] == {"rank": 1, "wallet": dev, "pct": 12.5, "label": None, "creator": True}
+    assert deep["pools"][0]["pool"] == RUG_POOL and deep["pools"][0]["url"].endswith(RUG_POOL)
