@@ -49,11 +49,16 @@ Each check adds points only when CoinGecko data shows the risk. The score is the
 | Honeypot | `is_honeypot` is true | 40 | token info |
 | Mint authority | still enabled | 35 | token info |
 | Freeze authority | still enabled | 25 | token info |
-| Liquidity lock | under 50% of the top pool's liquidity locked or burned | 25 | pool data (when CoinGecko reports it) |
+| Creator wallet | still holds over 10% of supply | 25 | token info `developer_holding_percentage` |
 | Holder concentration | top 10 holders own over 60% | 20 | token info `holders.distribution_percentage` |
 | Thin liquidity | under $20k across all pools | 15 | token pools `reserve_in_usd` |
 | Young pool | oldest pool under 48 h old | 10 | token pools `pool_created_at` |
 | Volume anomaly | 24 h volume over 30× the top pool's liquidity | 10 | token pools `volume_usd.h24` |
+| *Liquidity lock* | under 50% of the top pool's liquidity locked or burned | 25 | pool data, **only when CoinGecko reports it** (it does not for Solana pools today, so the check is left out rather than shown as missing) |
+
+Context, never scored: when all pools together traded under $1,000 in 24 h, the scan says the token is barely traded (with the top pool's unique traders). A dead token is not a rug signal, but it is not "safe" either.
+
+On Solana, CoinGecko currently reports `is_honeypot` as `unknown`, so the honeypot check usually shows *no data*; the freeze-authority check covers the main way a Solana token blocks selling.
 
 Tiers: **0–30 low**, **31–60 caution**, **61+ high**. Thresholds are heuristics, kept in one place (`rugscout/scoring.py`) so they are easy to tune.
 
@@ -70,8 +75,8 @@ All under `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` hea
 
 | Endpoint | Used for | Plan |
 |---|---|---|
-| `/onchain/networks/solana/tokens/{address}/info` | mint/freeze authority, honeypot, holders, verification, categories | Demo+ |
-| `/onchain/networks/solana/tokens/{address}/pools` | liquidity, volume, pool age, top pool | Demo+ |
+| `/onchain/networks/solana/tokens/{address}/info` | mint/freeze authority, honeypot, holders, creator holding, verification, categories | Demo+ |
+| `/onchain/networks/solana/tokens/{address}/pools` | liquidity, volume, traders, pool age, top pool (first 20 pools) | Demo+ |
 | `/onchain/networks/solana/tokens/{address}/top_holders` | top-holder list shown with a scan (not scored) | Analyst+ |
 | `/onchain/pools/megafilter` | newest Solana pools for the scout | Analyst+ |
 | `/onchain/networks/solana/new_pools` | fallback for the scout | Demo+ |

@@ -58,6 +58,7 @@ def token_info(
     verified: Optional[bool] = False,
     categories: Optional[List[str]] = None,
     coin_id: Optional[str] = None,
+    dev_pct: Optional[str] = "0.0",
 ) -> Dict[str, Any]:
     return {
         "data": {
@@ -80,6 +81,8 @@ def token_info(
                 "mint_authority": mint,
                 "freeze_authority": freeze,
                 "is_honeypot": honeypot,
+                "developer_address": "Dev" + "1" * 41,
+                "developer_holding_percentage": dev_pct,
             },
         }
     }
@@ -96,6 +99,7 @@ def pool(address: str, base: str, *, reserve: Any, vol: Any, created: Optional[s
             "volume_usd": {"h24": None if vol is None else str(vol)},
             "pool_created_at": created,
             "locked_liquidity_percentage": locked,
+            "transactions": {"h24": {"buys": 10, "sells": 12, "unique_traders": 15}},
         },
         "relationships": {
             "base_token": {"data": {"id": f"solana_{base}", "type": "token"}},

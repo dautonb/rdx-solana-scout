@@ -29,6 +29,7 @@ def test_rug_token_is_high_risk_with_reasons():
     assert flags["volume_anomaly"].status == "risk"  # 300k / 6k = 50x
     assert flags["lp_lock"].status == "risk"
     assert flags["honeypot"].status == "unknown" and flags["honeypot"].points == 0
+    assert flags["dev_holding"].status == "ok"
     assert result.points == sum(WEIGHTS[k] for k in ("mint_authority", "lp_lock", "holder_concentration", "thin_liquidity", "young_pool", "volume_anomaly"))
     assert result.score == 100  # capped
     assert "HIGH rug risk" in result.memo and "73.8%" in result.memo
@@ -45,7 +46,7 @@ def test_clean_token_is_low_risk():
     assert result.tier == "low"
     assert result.points == 0
     assert all(f.status == "ok" for f in result.flags)
-    assert result.known_checks == result.total_checks == 8
+    assert result.known_checks == result.total_checks == 9  # 8 checks + LP lock, reported for this pool
 
 
 def test_missing_data_is_never_called_safe():
@@ -77,7 +78,8 @@ def test_every_flag_links_to_geckoterminal():
     result = score_token(facts, pool_list, now=NOW)
     for f in result.flags:
         assert f.source_url.startswith("https://www.geckoterminal.com/solana/")
-    assert flags_by_key(result)["lp_lock"].source_url.endswith(RUG_POOL)
+    assert "lp_lock" not in flags_by_key(result)  # not reported, so not shown as a check
+    assert flags_by_key(result)["young_pool"].source_url.endswith(RUG_POOL)
     assert flags_by_key(result)["mint_authority"].source_url.endswith(RUG)
 
 
@@ -87,3 +89,49 @@ def test_to_dict_shape():
     assert result["coverage"] == {"known": 0, "total": 8}
     assert "CoinGecko" in result["attribution"]
     assert result["flags"][0]["source_url"]
+
+
+def test_creator_wallet_holding_is_scored():
+    facts = parse_token_info(token_info(RUG, mint="no", freeze="no", dev_pct="35.5"), RUG)
+    flag = flags_by_key(score_token(facts, [], now=NOW))["dev_holding"]
+    assert flag.status == "risk" and flag.value == "35.5%" and flag.points == WEIGHTS["dev_holding"]
+
+
+# Trimmed from a real CoinGecko response (BunkerCoin, 2026-12-12): Solana tokens report is_honeypot "unknown"
+# and pools carry no locked_liquidity_percentage.
+BUNKER = "8NCievmJCg2d9Vc2TWgz2HkE6ANeSX7kwvdq5AL7pump"
+BUNKER_INFO = {"data": {"id": f"solana_{BUNKER}", "type": "token", "attributes": {
+    "address": BUNKER, "name": "BunkerCoin", "symbol": "BUNKER", "coingecko_coin_id": "bunkercoin",
+    "gt_score": 58.96103896103896, "gt_verified": True, "categories": ["Pump Fun"], "gt_category_ids": ["pump-fun"],
+    "holders": {"count": 3184, "distribution_percentage": {"top_10": "33.0262", "11_20": "13.1411", "21_40": "18.6001", "rest": "35.2326"},
+                "last_updated": "2026-12-12T15:51:35Z"},
+    "mint_authority": "no", "freeze_authority": "no", "is_honeypot": "unknown",
+    "developer_address": "J1TaksznZYDmhuuJLvUH3bFP4AcRkwDsvTm2HHugA6PS", "developer_holding_percentage": "0.0"}}}
+BUNKER_POOLS = {"data": [
+    {"id": "solana_DwuhdBSzAGvjXJz9k5E3Yp1PbMNdveJCSncHpxEdjv47", "type": "pool", "attributes": {
+        "address": "DwuhdBSzAGvjXJz9k5E3Yp1PbMNdveJCSncHpxEdjv47", "name": "BUNKER / SOL", "pool_created_at": "2025-01-20T16:47:05Z",
+        "transactions": {"h24": {"buys": 1, "sells": 6, "buyers": 1, "sellers": 4, "unique_traders": 4}},
+        "volume_usd": {"h24": "716.394982911"}, "reserve_in_usd": "46115.9802"},
+     "relationships": {"base_token": {"data": {"id": f"solana_{BUNKER}", "type": "token"}},
+                       "dex": {"data": {"id": "raydium", "type": "dex"}}}},
+    {"id": "solana_9tvJkXDTjvGvmoMHvBPC6tVkDeXegfwRsbY9KPqA3Zrt", "type": "pool", "attributes": {
+        "address": "9tvJkXDTjvGvmoMHvBPC6tVkDeXegfwRsbY9KPqA3Zrt", "name": "BUNKER / SOL", "pool_created_at": "2025-01-26T14:00:01Z",
+        "transactions": {"h24": {"buys": 0, "sells": 1, "unique_traders": 1}},
+        "volume_usd": {"h24": "29.3098947494"}, "reserve_in_usd": "1877.2629"},
+     "relationships": {"base_token": {"data": {"id": f"solana_{BUNKER}", "type": "token"}},
+                       "dex": {"data": {"id": "raydium", "type": "dex"}}}},
+]}
+
+
+def test_real_bunker_response():
+    result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW)
+    flags = flags_by_key(result)
+    assert result.tier == "low" and result.points == 0
+    assert (result.known_checks, result.total_checks) == (7, 8)  # honeypot unknown; no LP-lock field
+    assert "lp_lock" not in flags
+    assert flags["dev_holding"].value == "0.0%"
+    assert flags["volume_anomaly"].value == "0.02x" and "$716" in flags["volume_anomaly"].label
+    assert flags["activity"].status == "info" and flags["activity"].points == 0
+    assert "Barely traded: $746 volume in 24h" in flags["activity"].label and "4 trader(s)" in flags["activity"].label
+    assert "Context: Barely traded" in result.memo
+    assert "2 pool(s)" in flags["thin_liquidity"].label

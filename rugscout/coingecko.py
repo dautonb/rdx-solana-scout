@@ -63,6 +63,8 @@ class TokenFacts:
     holders_count: Optional[int] = None
     top10_pct: Optional[float] = None
     holders_updated: Optional[str] = None
+    developer_address: Optional[str] = None
+    developer_holding_pct: Optional[float] = None
 
     @property
     def regulated_issuer(self) -> bool:
@@ -82,7 +84,8 @@ class PoolFacts:
     reserve_usd: Optional[float] = None
     volume_24h_usd: Optional[float] = None
     created_at: Optional[datetime] = None
-    locked_liquidity_pct: Optional[float] = None
+    locked_liquidity_pct: Optional[float] = None  # not returned for Solana pools today; used when present
+    traders_24h: Optional[int] = None
 
 
 # --------------------------------------------------------------------------- parsing helpers
@@ -180,6 +183,8 @@ def parse_token_info(payload: Any, address: str) -> TokenFacts:
         holders_count=_to_int(holders.get("count")),
         top10_pct=_to_float(distribution.get("top_10")),
         holders_updated=holders.get("last_updated"),
+        developer_address=attrs.get("developer_address") if isinstance(attrs.get("developer_address"), str) else None,
+        developer_holding_pct=_to_float(attrs.get("developer_holding_percentage")),
     )
 
 
@@ -197,6 +202,8 @@ def parse_pools(payload: Any, network: str) -> List[PoolFacts]:
         if not address:
             continue
         volume = attrs.get("volume_usd") if isinstance(attrs.get("volume_usd"), dict) else {}
+        txs = attrs.get("transactions") if isinstance(attrs.get("transactions"), dict) else {}
+        txs_24h = txs.get("h24") if isinstance(txs.get("h24"), dict) else {}
 
         def related(name: str) -> Optional[str]:
             node = relationships.get(name)
@@ -213,6 +220,7 @@ def parse_pools(payload: Any, network: str) -> List[PoolFacts]:
                 volume_24h_usd=_to_float(volume.get("h24")),
                 created_at=_parse_datetime(attrs.get("pool_created_at")),
                 locked_liquidity_pct=_to_float(attrs.get("locked_liquidity_percentage")),
+                traders_24h=_to_int(txs_24h.get("unique_traders")),
             )
         )
     return pools

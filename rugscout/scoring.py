@@ -19,12 +19,15 @@ WEIGHTS = {
     "honeypot": 40,
     "mint_authority": 35,
     "freeze_authority": 25,
-    "lp_lock": 25,
+    "dev_holding": 25,
+    "lp_lock": 25,  # only when CoinGecko reports a locked share for the pool
     "holder_concentration": 20,
     "thin_liquidity": 15,
     "young_pool": 10,
     "volume_anomaly": 10,
+    "activity": 0,  # context only: never adds points, not counted as a check
 }
+CONTEXT_KEYS = {"activity"}
 
 THRESHOLDS = {
     "top10_pct": 60.0,  # top-10 holders own more than this share of supply
@@ -32,6 +35,8 @@ THRESHOLDS = {
     "young_pool_hours": 48.0,  # oldest pool younger than this
     "volume_to_liquidity": 30.0,  # 24h volume / liquidity above this suggests wash trading
     "lp_locked_min_pct": 50.0,  # less than this share of the top pool's liquidity locked or burned
+    "dev_holding_pct": 10.0,  # the creator wallet still holds more than this share of supply
+    "inactive_volume_usd": 1_000.0,  # 24h volume across all pools below this: barely traded
 }
 
 LOW_MAX, CAUTION_MAX = 30, 60  # points: 0-30 low, 31-60 caution, 61+ high
@@ -124,7 +129,7 @@ def score_token(
     elif token.is_honeypot is False:
         flags.append(_flag("honeypot", "Not flagged as a honeypot", "ok", "no", t_url))
     else:
-        flags.append(_flag("honeypot", "Honeypot check", "unknown", "no data", t_url))
+        flags.append(_flag("honeypot", "Honeypot check (CoinGecko: unknown for this token)", "unknown", "no data", t_url))
 
     # 2-3. Mint and freeze authority
     flags.append(_authority_flag("mint_authority", token.mint_authority_live, token, t_url, "Mint"))
@@ -137,8 +142,15 @@ def score_token(
             flags.append(_flag("lp_lock", f"Only {pct:.1f}% of the top pool's liquidity is locked or burned", "risk", f"{pct:.1f}%", p_url))
         else:
             flags.append(_flag("lp_lock", f"{pct:.1f}% of the top pool's liquidity is locked or burned", "ok", f"{pct:.1f}%", p_url))
+
+    # 4b. Creator wallet's remaining share
+    if token.developer_holding_pct is not None:
+        pct = token.developer_holding_pct
+        status = "risk" if pct > THRESHOLDS["dev_holding_pct"] else "ok"
+        label = f"Creator wallet holds {pct:.1f}% of supply" + (" (can dump on buyers)" if status == "risk" else "")
+        flags.append(_flag("dev_holding", label, status, f"{pct:.1f}%", t_url))
     else:
-        flags.append(_flag("lp_lock", "Liquidity lock / burn", "unknown", "no data", p_url))
+        flags.append(_flag("dev_holding", "Creator wallet holding", "unknown", "no data", t_url))
 
     # 5. Holder concentration
     if token.top10_pct is not None:
@@ -154,7 +166,8 @@ def score_token(
     if reserves:
         total = sum(reserves)
         status = "risk" if total < THRESHOLDS["min_liquidity_usd"] else "ok"
-        label = f"{_usd(total)} total liquidity across {len(reserves)} pool(s)" + (" (thin)" if status == "risk" else "")
+        where = "the top 20 pools" if len(reserves) >= 20 else f"{len(reserves)} pool(s)"
+        label = f"{_usd(total)} total liquidity across {where}" + (" (thin)" if status == "risk" else "")
         flags.append(_flag("thin_liquidity", label, status, _usd(total), p_url))
     else:
         flags.append(_flag("thin_liquidity", "Liquidity depth", "unknown", "no data", p_url))
@@ -173,13 +186,21 @@ def score_token(
     if top is not None and top.reserve_usd and top.volume_24h_usd is not None:
         ratio = top.volume_24h_usd / top.reserve_usd
         status = "risk" if ratio > THRESHOLDS["volume_to_liquidity"] else "ok"
-        label = f"24h volume is {ratio:.1f}x the top pool's liquidity" + (" (possible wash trading)" if status == "risk" else "")
-        flags.append(_flag("volume_anomaly", label, status, f"{ratio:.1f}x", p_url))
+        shown = f"{ratio:.2f}x" if ratio < 1 else f"{ratio:.1f}x"
+        label = f"24h volume ({_usd(top.volume_24h_usd)}) is {shown} the top pool's liquidity" + (" (possible wash trading)" if status == "risk" else "")
+        flags.append(_flag("volume_anomaly", label, status, shown, p_url))
     else:
         flags.append(_flag("volume_anomaly", "Volume vs liquidity", "unknown", "no data", p_url))
 
+    # Context: a token nobody trades is not "safe", it is dead or abandoned. Shown, never scored.
+    volumes = [p.volume_24h_usd for p in pools if p.volume_24h_usd is not None]
+    if volumes and sum(volumes) < THRESHOLDS["inactive_volume_usd"]:
+        traders = f", {top.traders_24h} trader(s) on the top pool" if top is not None and top.traders_24h is not None else ""
+        flags.append(_flag("activity", f"Barely traded: {_usd(sum(volumes))} volume in 24h across all pools{traders}", "info", f"{_usd(sum(volumes))}/24h", p_url))
+
     points = sum(f.points for f in flags)
-    unknown = sum(1 for f in flags if f.status == "unknown")
+    checks = [f for f in flags if f.key not in CONTEXT_KEYS]
+    unknown = sum(1 for f in checks if f.status == "unknown")
     if points > CAUTION_MAX:
         tier = "high"
     elif points > LOW_MAX:
@@ -217,10 +238,16 @@ def score_token(
         tier=tier,
         flags=flags,
         memo="",
-        known_checks=len(flags) - unknown,
-        total_checks=len(flags),
+        known_checks=len(checks) - unknown,
+        total_checks=len(checks),
         top_pool=top_pool,
-        holders={"count": token.holders_count, "top10_pct": token.top10_pct, "updated": token.holders_updated},
+        holders={
+            "count": token.holders_count,
+            "top10_pct": token.top10_pct,
+            "updated": token.holders_updated,
+            "developer_address": token.developer_address,
+            "developer_holding_pct": token.developer_holding_pct,
+        },
         gt_score=token.gt_score,
         links=links,
         generated_at=now.isoformat(),
