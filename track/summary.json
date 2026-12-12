@@ -1,0 +1,135 @@
+{
+ "alerts": {
+  "count": 0,
+  "recent": [],
+  "rule": "liquidity down 50% or more since detection, checked hourly for 24h"
+ },
+ "definition": {
+  "follow_up_hours": 24,
+  "rugged": "total liquidity or price down 90% or more between detection and follow-up",
+  "universe": "newest Solana pools from CoinGecko (megafilter, else new_pools), base tokens, quote assets skipped"
+ },
+ "first_follow_up_at": "2026-12-13T17:53:44.009152+00:00",
+ "followed_up": 0,
+ "generated_at": "2026-12-12T17:53:44.009152+00:00",
+ "last_run": {
+  "alerts": 0,
+  "due": 0,
+  "errors": [],
+  "followed_up": 0,
+  "new": 10,
+  "watched": 0
+ },
+ "latest": [
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 1346.11014261082,
+   "score": 55,
+   "symbol": "PUNCH",
+   "tier": "caution",
+   "token": "41mzYJQEiabFhcFbmxXhzBPHbS9yMHVpdNMEcZSJpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 1619.88953576594,
+   "score": 25,
+   "symbol": "MONY",
+   "tier": "unverified",
+   "token": "643KmUoHmcTq9xb699bMWhWNA4aoXDx5qCNMEgDDpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 1550.28967407094,
+   "score": 25,
+   "symbol": "DERP",
+   "tier": "unverified",
+   "token": "6puCGsXGpU5MQkak93R5MPwGL9sgUuATj8xePyWrpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 1285.99244793136,
+   "score": 25,
+   "symbol": "SEPP\u00c4",
+   "tier": "unverified",
+   "token": "BTZeHJWAx3GxCTaZG7yXuA1v7VD3KPKyR3j42wwfpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 681.253110431339,
+   "score": 25,
+   "symbol": "CHIMP",
+   "tier": "low",
+   "token": "9sCcTrxWuA3Trrt6WafU8tJhfJrgesjwP7THs6Dhpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 1287.6825036601,
+   "score": 25,
+   "symbol": "catzz",
+   "tier": "low",
+   "token": "9ZQ8yaXHMkWKsRjfpYN93FvECEjrmk4NBar2zR4opump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": 753.248808196464,
+   "score": 25,
+   "symbol": "police",
+   "tier": "low",
+   "token": "6VJ7MSSg2CLDDzr5hL6bg7AsihW7J6HEbNX8Ke2Kpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-12T17:53:44.009152+00:00",
+   "liquidity_usd": null,
+   "score": 10,
+   "symbol": "34%",
+   "tier": "unverified",
+   "token": "HhsgXwpDgMgTWT7sRPg3FSEPcdxTuLcPkHpJTAmNpump"
+  }
+ ],
+ "observed": 10,
+ "recent": [],
+ "since": "2026-12-12T17:53:44.009152+00:00",
+ "source_url": "https://github.com/dautonb/rdx-solana-scout/tree/track-record/track",
+ "tiers": {
+  "caution": {
+   "enough_data": false,
+   "followed_up": 0,
+   "median_liquidity_change_pct": null,
+   "observed": 1,
+   "rugged": 0,
+   "rugged_pct": null
+  },
+  "high": {
+   "enough_data": false,
+   "followed_up": 0,
+   "median_liquidity_change_pct": null,
+   "observed": 0,
+   "rugged": 0,
+   "rugged_pct": null
+  },
+  "low": {
+   "enough_data": false,
+   "followed_up": 0,
+   "median_liquidity_change_pct": null,
+   "observed": 3,
+   "rugged": 0,
+   "rugged_pct": null
+  },
+  "unverified": {
+   "enough_data": false,
+   "followed_up": 0,
+   "median_liquidity_change_pct": null,
+   "observed": 6,
+   "rugged": 0,
+   "rugged_pct": null
+  }
+ }
+}
