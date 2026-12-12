@@ -57,6 +57,11 @@
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
   th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  #track h2 { margin: 0 0 4px; font-size: 18px; }
+  #track .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--high); vertical-align: middle; margin-right: 8px; }
+  .rug { color: var(--high); font-weight: 600; } .alive { color: var(--muted); }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
   footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
   @media (max-width: 560px) { form { flex-direction: column; } .head { align-items: flex-start; } ul.flags li { grid-template-columns: 18px 1fr auto auto; } ul.flags li .src { display: none; } }
 </style>
@@ -115,6 +120,20 @@
     <div class="mono" id="scoutSource" style="margin-top:10px"></div>
   </section>
 
+  <section class="card" id="track" hidden>
+    <h2>Track record</h2>
+    <p class="sub" id="trackSub"></p>
+    <table>
+      <thead><tr><th>Called</th><th>Scored</th><th>Checked 24h later</th><th>Rugged</th><th>Median liquidity change</th></tr></thead>
+      <tbody id="trackTiers"></tbody>
+    </table>
+    <table style="margin-top:14px">
+      <thead><tr><th>Recent call</th><th>Score</th><th>Liquidity after 24h</th><th>Price after 24h</th><th></th></tr></thead>
+      <tbody id="trackRecent"></tbody>
+    </table>
+    <div class="note" id="trackNote"></div>
+  </section>
+
   <footer>
     Data provided by <a href="https://www.coingecko.com/en/api" rel="noopener" target="_blank">CoinGecko</a> (onchain / GeckoTerminal) and Solana RPC.
     Built during the Long Tail hackathon, December 2026. Not financial advice.
@@ -124,7 +143,7 @@
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const TIER = { high: "HIGH RISK", caution: "CAUTION", low: "LOW RISK", unverified: "UNVERIFIED" };
-const SAFE_LINK = /^https:\/\/(www\.)?(geckoterminal\.com|coingecko\.com|solscan\.io)\//;
+const SAFE_LINK = /^https:\/\/(www\.)?(geckoterminal\.com|coingecko\.com|solscan\.io|github\.com)\//;
 const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 let health = null;
 let current = null;  // last scanned token
@@ -283,6 +302,39 @@ $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = $("t
 $("scoutBtn").addEventListener("click", scoutNew);
 $("payBtn").addEventListener("click", pay);
 document.querySelectorAll("[data-token]").forEach((b) => b.addEventListener("click", () => { $("token").value = b.dataset.token; scan(b.dataset.token); }));
+
+function pct(v) { if (v == null) return "no data"; const n = Math.round(v) || 0; return (n > 0 ? "+" : "") + n + "%"; }
+
+async function loadTrack() {
+  try {
+    const { status, body: t } = await api("/v1/track-record");
+    if (status !== 200 || !t.available) return;
+    const since = t.since ? new Date(t.since).toUTCString().slice(5, 22) + " UTC" : "–";
+    $("trackSub").textContent = `Every hour Rug-Scout scores the newest Solana tokens, then checks each one again ${t.definition.follow_up_hours}h later. Since ${since}: ${t.observed} tokens scored, ${t.followed_up} checked.`;
+    const tiers = $("trackTiers"); tiers.replaceChildren();
+    for (const name of ["high", "caution", "low", "unverified"]) {
+      const row = t.tiers[name]; if (!row || !row.observed) continue;
+      const tr = el("tr");
+      const rate = el("td");
+      if (row.rugged_pct == null) rate.textContent = "–";
+      else { const bar = el("span", null, "bar"); bar.style.width = Math.max(2, row.rugged_pct) * 0.8 + "px"; rate.append(bar, document.createTextNode(`${row.rugged}/${row.followed_up} (${row.rugged_pct}%)` + (row.enough_data ? "" : " · small sample"))); }
+      const label = el("td"); label.append(el("span", TIER[name], "tier t-" + name));
+      tr.append(label, el("td", row.observed), el("td", row.followed_up), rate, el("td", pct(row.median_liquidity_change_pct)));
+      tiers.append(tr);
+    }
+    const recent = $("trackRecent"); recent.replaceChildren();
+    for (const r of t.recent || []) {
+      const tr = el("tr");
+      const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${r.token}`, r.symbol ? "$" + r.symbol : r.token.slice(0, 6) + "…"));
+      tr.append(name, el("td", `${r.score} · ${TIER[r.tier]}`), el("td", pct(r.liquidity_change_pct)), el("td", pct(r.price_change_pct)), el("td", r.rugged ? "rugged" : "still there", r.rugged ? "rug" : "alive"));
+      recent.append(tr);
+    }
+    const note = $("trackNote"); note.replaceChildren(document.createTextNode(`Rugged = ${t.definition.rugged}. `));
+    if (t.source_url) note.append(link(t.source_url, "Raw data, committed hourly"));
+    $("track").hidden = false;
+  } catch { /* the page works without it */ }
+}
+loadTrack();
 
 api("/health").then(({ body }) => { health = body; $("judge").hidden = !body.judge_mode; }).catch(() => {});
 const fromUrl = new URLSearchParams(location.search).get("token");

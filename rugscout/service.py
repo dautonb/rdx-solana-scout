@@ -15,7 +15,7 @@ from .claims import ClaimStore
 from .coingecko import CoinGeckoClient, TokenFacts, is_valid_address
 from .config import Settings
 from .congestion import fetch_congestion
-from .http import GetJSON, PostJSON, UpstreamError
+from .http import GetJSON, PostJSON, UpstreamError, http_get_json
 from .scoring import score_token
 from .solana_pay import (
     PaymentCheck,
@@ -57,6 +57,7 @@ class RugScout:
         self.settings = settings
         self.cg = cg or CoinGeckoClient(settings.coingecko_api_key, settings.coingecko_base_url, settings.network, fetch_json=get_json)
         self._post = post_json
+        self._get_json = get_json
         self.claims = claims or ClaimStore(settings.redis_rest_url, settings.redis_rest_token, post_json=post_json)
         self._clock = clock
         self._cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
@@ -139,6 +140,24 @@ class RugScout:
     async def release_payment(self, signature: str) -> None:
         """Make a claimed payment usable again (the paid request failed on our side)."""
         await self.claims.release(self._paid_key(signature))
+
+    async def track_record(self) -> Dict[str, Any]:
+        """The summary the hourly tracker commits to the track-record branch (cached 10 minutes)."""
+        url = self.settings.track_record_url
+        if not url:
+            return {"available": False, "reason": "not configured"}
+        cached = self._cache.get("track-record")
+        if cached and cached[0] > self._clock():
+            return copy.deepcopy(cached[1])
+        try:
+            summary = await (self._get_json or http_get_json)(url, timeout=8.0)
+        except Exception:
+            return {"available": False, "reason": "not published yet"}
+        if not isinstance(summary, dict) or "tiers" not in summary:
+            return {"available": False, "reason": "unreadable"}
+        summary["available"] = True
+        self._cache["track-record"] = (self._clock() + 600, copy.deepcopy(summary))
+        return summary
 
     async def recent_blockhash(self) -> Optional[str]:
         """Blockhash for the browser to build the payment transaction (keeps the RPC URL server-side)."""

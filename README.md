@@ -40,6 +40,19 @@ curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1
 | **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
 | **Pay** | Without Judge Mode, a scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the web page does it with Phantom), then retries with the transaction signature. |
 
+## Track record: does the score predict rugs?
+
+A score is only worth something if it predicts what happens next. Every hour, `.github/workflows/track.yml`:
+
+1. scores the 10 newest Solana tokens from CoinGecko (megafilter, else `new_pools`) and records score, tier, liquidity and price;
+2. looks again at every token first scored 24 hours earlier (`/tokens/{address}/pools`) and records the change;
+3. counts, per tier, how many tokens were **rugged**: total liquidity or price down 90% or more;
+4. commits the data to the **`track-record` branch** (`track/observations.jsonl`, `track/outcomes.jsonl`, `track/summary.json`).
+
+The files are append-only and every hourly commit is in the branch history, so anyone can audit the numbers. The web page shows the summary (`GET /v1/track-record`) with the sample size next to every rate; tiers with fewer than 10 follow-ups are marked as a small sample. On Vercel the summary URL is derived from the repository automatically; elsewhere set `TRACK_RECORD_URL`.
+
+Setup: add the `COINGECKO_API_KEY` repository secret, then run *Rug-Scout track record* once from the Actions tab. The `track-record` branch is created on the first run; `vercel.json` stops Vercel from deploying it.
+
 ## Scoring
 
 Each check adds points only when CoinGecko data shows the risk. The score is the sum, capped at 100.
@@ -114,6 +127,7 @@ While the transaction is not visible yet, the API answers `402` with `"retryable
 | `GET /v1/new-pools?limit=5` | paid or Judge Mode | `limit` 1–10; memo `rugscout:new-pools` |
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
+| `GET /v1/track-record` | free | hourly track-record summary |
 
 Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to CoinGecko, `402` payment required, `429` Judge Mode rate limit, `502`/`503` upstream unavailable (`"retryable": true`).
 
@@ -135,6 +149,7 @@ Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to 
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | – | single-use payments across instances; brief de-duplication |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | – | brief |
 | `BRIEF_MAX_POOLS` | `8` | |
+| `TRACK_RECORD_URL` | derived on Vercel | `summary.json` on the `track-record` branch |
 
 ## Security notes
 
@@ -166,6 +181,7 @@ rugscout/claims.py      single-use claims (Upstash Redis REST or memory)
 rugscout/service.py     orchestration used by the API and the brief
 rugscout/app.py         HTTP layer (Starlette)
 rugscout/brief.py       Telegram brief logic; scripts/brief.py runs it
+rugscout/track.py       track record: observe, follow up, summarize; scripts/track.py runs it
 rugscout/static/        the web page
 ```
 

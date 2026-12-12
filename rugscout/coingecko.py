@@ -86,6 +86,17 @@ class PoolFacts:
     created_at: Optional[datetime] = None
     locked_liquidity_pct: Optional[float] = None  # not returned for Solana pools today; used when present
     traders_24h: Optional[int] = None
+    quote_token: Optional[str] = None
+    base_price_usd: Optional[float] = None
+    quote_price_usd: Optional[float] = None
+
+    def price_of(self, token: str) -> Optional[float]:
+        """USD price of `token` in this pool, whichever side of the pair it is on."""
+        if token == self.base_token:
+            return self.base_price_usd
+        if token == self.quote_token:
+            return self.quote_price_usd
+        return None
 
 
 # --------------------------------------------------------------------------- parsing helpers
@@ -221,6 +232,9 @@ def parse_pools(payload: Any, network: str) -> List[PoolFacts]:
                 created_at=_parse_datetime(attrs.get("pool_created_at")),
                 locked_liquidity_pct=_to_float(attrs.get("locked_liquidity_percentage")),
                 traders_24h=_to_int(txs_24h.get("unique_traders")),
+                quote_token=_strip_network(related("quote_token"), network),
+                base_price_usd=_to_float(attrs.get("base_token_price_usd")),
+                quote_price_usd=_to_float(attrs.get("quote_token_price_usd")),
             )
         )
     return pools

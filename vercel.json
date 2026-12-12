@@ -1,6 +1,19 @@
 {
   "functions": {
-    "api/index.py": { "includeFiles": "rugscout/**", "maxDuration": 30 }
+    "api/index.py": {
+      "includeFiles": "rugscout/**",
+      "maxDuration": 30
+    }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "track-record": false
+    }
+  }
 }

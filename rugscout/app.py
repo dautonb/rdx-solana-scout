@@ -231,6 +231,9 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             return failure(exc)
         return stamp(report, mode, check)
 
+    async def track_record(request: Request) -> Response:
+        return JSONResponse(await scout.track_record(), headers={"Cache-Control": "public, max-age=300"})
+
     async def congestion(request: Request) -> Response:
         pool = request.query_params.get("pool", "").strip()
         if pool and not is_valid_address(pool):
@@ -248,6 +251,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             Route("/v1/scan", scan),
             Route("/v1/new-pools", new_pools),
             Route("/v1/congestion", congestion),
+            Route("/v1/track-record", track_record),
         ],
         middleware=[
             Middleware(SecurityHeaders),

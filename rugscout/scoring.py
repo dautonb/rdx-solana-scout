@@ -225,6 +225,7 @@ def score_token(
             "reserve_usd": top.reserve_usd,
             "volume_24h_usd": top.volume_24h_usd,
             "created_at": top.created_at.isoformat() if top.created_at else None,
+            "price_usd": top.price_of(token.address),
             "url": p_url,
         }
 
@@ -251,6 +252,7 @@ def score_token(
         gt_score=token.gt_score,
         links=links,
         generated_at=now.isoformat(),
+        extra={"liquidity_usd": sum(reserves) if reserves else None},
     )
     result.memo = build_memo(result)
     return result
@@ -277,6 +279,6 @@ def build_memo(result: ScanResult) -> str:
     if fine:
         parts.append("Checked OK: " + "; ".join(fine) + ".")
     if missing:
-        parts.append("No data: " + ", ".join(missing).lower() + ".")
+        parts.append("No data: " + "; ".join(missing) + ".")
     parts.append("Source: CoinGecko onchain data; every figure links to its GeckoTerminal page.")
     return " ".join(parts)

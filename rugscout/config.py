@@ -63,6 +63,7 @@ class Settings:
     scan_cache_seconds: int
     congestion_low_max: int
     congestion_high_min: int
+    track_record_url: str = ""
 
     @property
     def price_usdc(self) -> str:
@@ -99,4 +100,16 @@ def load_settings() -> Settings:
         # Priority-fee thresholds in micro-lamports per compute unit (heuristics; tune with live data).
         congestion_low_max=_int("CONGESTION_LOW_MAX", 5_000),
         congestion_high_min=_int("CONGESTION_HIGH_MIN", 100_000),
+        track_record_url=_track_record_url(),
     )
+
+
+def _track_record_url() -> str:
+    """summary.json on the track-record branch. Vercel exposes the repo owner and name to the deployment."""
+    explicit = _env("TRACK_RECORD_URL")
+    if explicit:
+        return explicit if explicit.startswith("https://") else ""
+    owner, repo = _env("VERCEL_GIT_REPO_OWNER"), _env("VERCEL_GIT_REPO_SLUG")
+    if owner and repo:
+        return f"https://raw.githubusercontent.com/{owner}/{repo}/track-record/track/summary.json"
+    return ""

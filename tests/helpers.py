@@ -88,7 +88,7 @@ def token_info(
     }
 
 
-def pool(address: str, base: str, *, reserve: Any, vol: Any, created: Optional[str], locked: Any = None, quote: str = "So11111111111111111111111111111111111111112") -> Dict[str, Any]:
+def pool(address: str, base: str, *, reserve: Any, vol: Any, created: Optional[str], locked: Any = None, quote: str = "So11111111111111111111111111111111111111112", price: Any = "0.001") -> Dict[str, Any]:
     return {
         "id": f"solana_{address}",
         "type": "pool",
@@ -99,6 +99,8 @@ def pool(address: str, base: str, *, reserve: Any, vol: Any, created: Optional[s
             "volume_usd": {"h24": None if vol is None else str(vol)},
             "pool_created_at": created,
             "locked_liquidity_percentage": locked,
+            "base_token_price_usd": None if price is None else str(price),
+            "quote_token_price_usd": "150.0",
             "transactions": {"h24": {"buys": 10, "sells": 12, "unique_traders": 15}},
         },
         "relationships": {
