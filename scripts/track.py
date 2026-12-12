@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from rugscout.config import load_settings  # noqa: E402
 from rugscout.service import RugScout  # noqa: E402
+from rugscout.telegram import format_alert, send_message  # noqa: E402
 from rugscout.track import run_track  # noqa: E402
 
 
@@ -27,7 +28,12 @@ async def main(directory: Path, new_limit: int) -> int:
         return 2
     repo = os.environ.get("GITHUB_REPOSITORY")
     source = f"https://github.com/{repo}/tree/track-record/track" if repo else None
-    summary = await run_track(RugScout(settings), directory, new_limit=new_limit, source_url=source)
+    alert = None
+    if settings.telegram_bot_token and settings.telegram_chat_id:
+        async def alert(item):  # "rug in progress" goes straight to the Telegram channel
+            await send_message(settings.telegram_bot_token, settings.telegram_chat_id, format_alert(item))
+
+    summary = await run_track(RugScout(settings), directory, new_limit=new_limit, source_url=source, alert=alert)
     print(json.dumps({"last_run": summary["last_run"], "observed": summary["observed"], "followed_up": summary["followed_up"]}))
     return 0
 

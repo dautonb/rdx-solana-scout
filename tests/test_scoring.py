@@ -42,11 +42,11 @@ def test_clean_token_is_low_risk():
     pool_list = parse_pools(
         pools(pool(CLEAN_POOL, CLEAN, reserve=2_400_000, vol=900_000, created="2025-11-01T00:00:00Z", locked=100)), "solana"
     )
-    result = score_token(facts, pool_list, now=NOW)
+    result = score_token(facts, pool_list, now=NOW, top_pool_trades=[])
     assert result.tier == "low"
     assert result.points == 0
     assert all(f.status == "ok" for f in result.flags)
-    assert result.known_checks == result.total_checks == 9  # 8 checks + LP lock, reported for this pool
+    assert result.known_checks == result.total_checks == 10  # 9 checks + LP lock, reported for this pool
 
 
 def test_missing_data_is_never_called_safe():
@@ -86,7 +86,7 @@ def test_every_flag_links_to_geckoterminal():
 def test_to_dict_shape():
     result = score_token(TokenFacts(address=RUG), [], now=NOW).to_dict()
     assert set(result["risk"]) == {"score", "points", "tier"}
-    assert result["coverage"] == {"known": 0, "total": 8}
+    assert result["coverage"] == {"known": 0, "total": 9}
     assert "CoinGecko" in result["attribution"]
     assert result["flags"][0]["source_url"]
 
@@ -127,7 +127,7 @@ def test_real_bunker_response():
     result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW)
     flags = flags_by_key(result)
     assert result.tier == "low" and result.points == 0
-    assert (result.known_checks, result.total_checks) == (7, 8)  # honeypot unknown; no LP-lock field
+    assert (result.known_checks, result.total_checks) == (7, 9)  # honeypot + creator sales (trades not given) unknown
     assert "lp_lock" not in flags
     assert flags["dev_holding"].value == "0.0%"
     assert flags["volume_anomaly"].value == "0.02x" and "$716" in flags["volume_anomaly"].label
@@ -135,3 +135,32 @@ def test_real_bunker_response():
     assert "Barely traded: $746 volume in 24h" in flags["activity"].label and "4 trader(s)" in flags["activity"].label
     assert "Context: Barely traded" in result.memo
     assert "2 pool(s)" in flags["thin_liquidity"].label
+
+
+DEV = "J1TaksznZYDmhuuJLvUH3bFP4AcRkwDsvTm2HHugA6PS"
+
+
+def trade(sender, sold_token, usd):
+    return {"from_address": sender, "from_token": sold_token, "to_token": "So11111111111111111111111111111111111111112", "volume_usd": usd}
+
+
+def test_creator_dumping_is_risk_and_buys_do_not_count():
+    trades = [trade(DEV, BUNKER, 800.0), trade(DEV, BUNKER, 900.0), trade(DEV, "So11111111111111111111111111111111111111112", 5000.0),
+              trade("Someone" + "1" * 37, BUNKER, 50_000.0)]
+    result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW, top_pool_trades=trades)
+    flag = flags_by_key(result)["creator_selling"]
+    assert flag.status == "risk" and flag.points == WEIGHTS["creator_selling"]
+    assert "$1.7k in 2 trade(s)" in flag.label and flag.source_url.endswith("DwuhdBSzAGvjXJz9k5E3Yp1PbMNdveJCSncHpxEdjv47")
+
+
+def test_small_creator_sale_is_context():
+    result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW, top_pool_trades=[trade(DEV, BUNKER, 40.0)])
+    flag = flags_by_key(result)["creator_selling"]
+    assert flag.status == "info" and flag.points == 0
+
+
+def test_no_creator_sales():
+    result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW, top_pool_trades=[])
+    assert flags_by_key(result)["creator_selling"].status == "ok"
+    assert (result.known_checks, result.total_checks) == (8, 9)
+    assert result.holders["distribution"] == {"top_10": 33.0262, "11_20": 13.1411, "21_40": 18.6001, "rest": 35.2326}

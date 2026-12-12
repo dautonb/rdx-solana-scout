@@ -109,3 +109,21 @@ def test_megafilter_sends_sort_and_network():
     client = CoinGeckoClient("k", "https://pro-api.coingecko.com/api/v3", fetch_json=fake.get_json)
     asyncio.run(client.megafilter_new_pools("solana"))
     assert fake.calls[0][2] == {"networks": "solana", "sort": "pool_created_at_desc", "page": "1"}
+
+
+def test_parse_trades_and_ohlcv():
+    from rugscout.coingecko import parse_ohlcv, parse_trades
+    trades = parse_trades({"data": [{"type": "trade", "attributes": {"tx_from_address": "A", "from_token_address": "X", "to_token_address": "Y",
+                                                                       "kind": "sell", "volume_in_usd": "12.5", "block_timestamp": "t", "tx_hash": "h"}}, {"bad": 1}]})
+    assert trades == [{"from_address": "A", "from_token": "X", "to_token": "Y", "kind": "sell", "volume_usd": 12.5, "at": "t", "tx": "h"}]
+    candles = parse_ohlcv({"data": {"attributes": {"ohlcv_list": [[200, 1, 2, 0.5, 1.5, 10], [100, 1, 1, 1, 1, 5], ["x"]]}}})
+    assert [c[0] for c in candles] == [100, 200]  # newest-first input, oldest-first output
+
+
+def test_ohlcv_request_is_validated_and_shaped():
+    fake = FakeHTTP({f"/pools/{RUG_POOL}/ohlcv/hour": {"data": {"attributes": {"ohlcv_list": []}}}})
+    client = CoinGeckoClient("k", "https://pro-api.coingecko.com/api/v3", fetch_json=fake.get_json)
+    asyncio.run(client.pool_ohlcv(RUG_POOL, "hour", 4, 42, RUG))
+    assert fake.calls[0][2] == {"aggregate": "4", "limit": "42", "currency": "usd", "token": RUG}
+    with pytest.raises(ValueError):
+        asyncio.run(client.pool_ohlcv(RUG_POOL, "hour", 5, 42))

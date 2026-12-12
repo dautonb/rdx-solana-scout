@@ -3,6 +3,7 @@
 Files (JSON Lines, append-only; committed hourly to the `track-record` branch by .github/workflows/track.yml):
   observations.jsonl  one line per token, written when Rug-Scout first scores it
   outcomes.jsonl      one line per token, written at the first run at least FOLLOW_UP_HOURS later
+  alerts.jsonl        one line per "rug in progress" alert: liquidity down ALERT_DROP_PCT since detection
   summary.json        recomputed every run; read by the web page
 """
 
@@ -13,7 +14,7 @@ import json
 import statistics
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional
 
 from .coingecko import PoolFacts
 from .service import RugScout
@@ -22,6 +23,10 @@ FOLLOW_UP_HOURS = 24
 RUG_DROP_PCT = -90.0  # total liquidity or price down at least this much = rugged
 TIERS = ("high", "caution", "low", "unverified")
 MIN_SAMPLE = 10  # below this many follow-ups in a tier, the page says the sample is too small
+ALERT_DROP_PCT = -50.0  # liquidity down this much since detection, before the follow-up = rug in progress
+MIN_WATCH_LIQUIDITY = 1_000.0  # pools smaller than this are too noisy to alert on
+MAX_WATCH = 150  # tokens re-checked per run (newest first)
+Alert = Callable[[Dict[str, Any]], Awaitable[None]]
 
 
 def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
@@ -97,7 +102,13 @@ def outcome(obs: Dict[str, Any], pools: List[PoolFacts], now: datetime) -> Dict[
     }
 
 
-def summarize(observations: List[Dict[str, Any]], outcomes: List[Dict[str, Any]], now: datetime, source_url: Optional[str] = None) -> Dict[str, Any]:
+def summarize(
+    observations: List[Dict[str, Any]],
+    outcomes: List[Dict[str, Any]],
+    now: datetime,
+    source_url: Optional[str] = None,
+    alerts: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     by_token = {o["token"]: o for o in outcomes}
     tiers: Dict[str, Dict[str, Any]] = {}
     for tier in TIERS:
@@ -137,6 +148,11 @@ def summarize(observations: List[Dict[str, Any]], outcomes: List[Dict[str, Any]]
         },
         "tiers": tiers,
         "recent": recent,
+        "alerts": {
+            "count": len(alerts or []),
+            "rule": f"liquidity down {abs(ALERT_DROP_PCT):.0f}% or more since detection, checked hourly for {FOLLOW_UP_HOURS}h",
+            "recent": sorted(alerts or [], key=lambda a: a["alerted_at"], reverse=True)[:10],
+        },
         "source_url": source_url,
     }
 
@@ -149,11 +165,13 @@ async def run_track(
     follow_up_limit: int = 30,
     now: Optional[datetime] = None,
     source_url: Optional[str] = None,
+    alert: Optional[Alert] = None,
 ) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     directory.mkdir(parents=True, exist_ok=True)
-    obs_path, out_path = directory / "observations.jsonl", directory / "outcomes.jsonl"
-    observations, outcomes = _read_jsonl(obs_path), _read_jsonl(out_path)
+    obs_path, out_path, alert_path = directory / "observations.jsonl", directory / "outcomes.jsonl", directory / "alerts.jsonl"
+    observations, outcomes, alerts = _read_jsonl(obs_path), _read_jsonl(out_path), _read_jsonl(alert_path)
+    alerted = {a["token"] for a in alerts}
     seen = {o["token"] for o in observations}
     done = {o["token"] for o in outcomes}
 
@@ -172,16 +190,56 @@ async def run_track(
     new_outcomes = [r for r in await asyncio.gather(*(follow(o) for o in due[:follow_up_limit])) if r]
     _append_jsonl(out_path, new_outcomes)
 
-    # 2. Score tokens seen for the first time.
+    # 1b. Watch tokens still inside the follow-up window: is liquidity being pulled right now?
+    window = [
+        o for o in observations
+        if o["token"] not in done and o["token"] not in alerted
+        and now - datetime.fromisoformat(o["detected_at"]) < timedelta(hours=FOLLOW_UP_HOURS)
+        and (o.get("liquidity_usd") or 0) >= MIN_WATCH_LIQUIDITY
+    ]
+    window.sort(key=lambda o: o["detected_at"], reverse=True)
+    watch_gate = asyncio.Semaphore(5)
+
+    async def watch(obs: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        async with watch_gate:
+            try:
+                pools = await scout.cg.token_pools(obs["token"])
+            except Exception:
+                return None
+        reserves = [p.reserve_usd for p in pools if p.reserve_usd is not None]
+        liquidity = 0.0 if not pools else (sum(reserves) if reserves else None)
+        change = _pct_change(obs.get("liquidity_usd"), liquidity)
+        if change is None or change > ALERT_DROP_PCT:
+            return None
+        detected = datetime.fromisoformat(obs["detected_at"])
+        return {
+            "token": obs["token"], "symbol": obs.get("symbol"), "tier": obs["tier"], "score": obs["score"],
+            "detected_at": obs["detected_at"], "alerted_at": now.isoformat(),
+            "hours_after": round((now - detected).total_seconds() / 3600, 1),
+            "liquidity_before": obs.get("liquidity_usd"), "liquidity_now": liquidity, "liquidity_change_pct": change,
+        }
+
+    new_alerts = [a for a in await asyncio.gather(*(watch(o) for o in window[:MAX_WATCH])) if a]
+    _append_jsonl(alert_path, new_alerts)
     errors: List[str] = []
+    if alert is not None:
+        for item in new_alerts[:10]:
+            try:
+                await alert(item)
+            except Exception as exc:
+                errors.append(f"alert:{type(exc).__name__}")
+
+    # 2. Score tokens seen for the first time.
     try:
         report = await scout.scout_new_pools(limit=new_limit)
         fresh = [observation(r, now) for r in report["results"] if r["token"] not in seen][:new_limit]
     except Exception as exc:  # CoinGecko down: still write the follow-ups and summary
-        fresh, errors = [], [type(exc).__name__]
+        fresh = []
+        errors.append(type(exc).__name__)
     _append_jsonl(obs_path, fresh)
 
-    summary = summarize(observations + fresh, outcomes + new_outcomes, now, source_url)
-    summary["last_run"] = {"new": len(fresh), "followed_up": len(new_outcomes), "due": len(due), "errors": errors}
+    summary = summarize(observations + fresh, outcomes + new_outcomes, now, source_url, alerts + new_alerts)
+    summary["last_run"] = {"new": len(fresh), "followed_up": len(new_outcomes), "due": len(due), "watched": min(len(window), MAX_WATCH),
+                           "alerts": len(new_alerts), "errors": errors}
     (directory / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return summary

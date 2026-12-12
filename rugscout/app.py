@@ -231,6 +231,28 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             return failure(exc)
         return stamp(report, mode, check)
 
+    async def chart(request: Request) -> Response:
+        pool, token = request.query_params.get("pool", "").strip(), request.query_params.get("token", "").strip() or None
+        if not is_valid_address(pool) or (token and not is_valid_address(token)):
+            return _error(422, "invalid_input", "pool (and token, if given) must be Solana addresses")
+        if not free_limiter.allow(_client_ip(request)):
+            return _error(429, "rate_limited", "Too many requests. Wait a moment.")
+        try:
+            return JSONResponse(await scout.chart(pool, token), headers={"Cache-Control": "public, max-age=300"})
+        except Exception as exc:
+            return failure(exc)
+
+    async def wallet(request: Request) -> Response:
+        owner = request.query_params.get("owner", "").strip()
+        if not is_valid_address(owner):
+            return _error(422, "invalid_input", "owner must be a Solana wallet address")
+        if not free_limiter.allow(_client_ip(request)):
+            return _error(429, "rate_limited", "Too many requests. Wait a moment.")
+        try:
+            return JSONResponse(await scout.wallet(owner), headers={"Cache-Control": "no-store"})
+        except Exception as exc:
+            return failure(exc)
+
     async def track_record(request: Request) -> Response:
         return JSONResponse(await scout.track_record(), headers={"Cache-Control": "public, max-age=300"})
 
@@ -252,6 +274,8 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             Route("/v1/new-pools", new_pools),
             Route("/v1/congestion", congestion),
             Route("/v1/track-record", track_record),
+            Route("/v1/wallet", wallet),
+            Route("/v1/chart", chart),
         ],
         middleware=[
             Middleware(SecurityHeaders),

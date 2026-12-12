@@ -14,6 +14,13 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  #walletBtn { flex: none; font-weight: 600; }
+  #walletBtn.on { border-color: #3d6a35; color: #cfe9c8; }
+  #walletBtn.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+  #walletCard h2 { margin: 0 0 4px; font-size: 18px; }
+  #walletCard .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  td.num { font-family: var(--mono); font-size: 13px; text-align: right; }
   header h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
   header h1 span { color: var(--accent); }
   header p { margin: 6px 0 0; color: var(--muted); }
@@ -44,11 +51,15 @@
   .mono { font-family: var(--mono); font-size: 12.5px; color: var(--muted); word-break: break-all; }
   .memo { white-space: pre-wrap; background: #0f1216; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 18px 0 0; font: 13px/1.55 var(--mono); }
   ul.flags { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 6px; }
-  ul.flags li { display: grid; grid-template-columns: 22px 1fr auto auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #11151a; }
+  ul.flags li { display: grid; grid-template-columns: 22px 1fr 84px 84px 128px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #11151a; }
   .dot { width: 10px; height: 10px; border-radius: 50%; margin-left: 4px; }
   .s-risk { background: var(--high); } .s-ok { background: var(--low); } .s-unknown { background: #4a515c; } .s-info { background: var(--info); }
-  .val { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
-  .pts { font-family: var(--mono); font-size: 12.5px; min-width: 34px; text-align: right; }
+  .val { font-family: var(--mono); font-size: 12.5px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+  ul.flags li .src { text-align: right; white-space: nowrap; font-size: 13.5px; }
+  .pts { font-family: var(--mono); font-size: 12.5px; min-width: 64px; text-align: right; color: var(--muted); }
+  .pts.hit { color: var(--high); font-weight: 600; }
+  ul.flags li.hdr { background: none; padding-top: 0; padding-bottom: 2px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  ul.flags li.hdr span { font: inherit; color: inherit; }
   a { color: #9cc9ff; text-decoration: none; } a:hover { text-decoration: underline; }
   .meta { display: grid; gap: 8px; margin-top: 18px; font-size: 14px; }
   .meta div span:first-child { color: var(--muted); display: inline-block; min-width: 120px; }
@@ -57,20 +68,35 @@
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
   th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  .holders { margin-top: 18px; }
+  .holders .lbl { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; margin-bottom: 6px; }
+  .hbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #0f1216; }
+  .hbar span { display: block; height: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .chart { margin-top: 18px; }
+  .chart .lbl { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12.5px; margin-bottom: 6px; flex-wrap: wrap; }
+  .chart svg { width: 100%; height: auto; display: block; background: #0f1216; border: 1px solid var(--line); border-radius: 10px; }
+  .chart .up { color: var(--low); } .chart .down { color: var(--high); }
+  .alerts { margin-top: 16px; }
+  .alerts h3 { margin: 0 0 8px; font-size: 15px; }
   #track h2 { margin: 0 0 4px; font-size: 18px; }
   #track .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
   .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--high); vertical-align: middle; margin-right: 8px; }
   .rug { color: var(--high); font-weight: 600; } .alive { color: var(--muted); }
   .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
   footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
-  @media (max-width: 560px) { form { flex-direction: column; } .head { align-items: flex-start; } ul.flags li { grid-template-columns: 18px 1fr auto auto; } ul.flags li .src { display: none; } }
+  @media (max-width: 560px) { form { flex-direction: column; } .head { align-items: flex-start; } ul.flags li { grid-template-columns: 18px 1fr 64px 60px; } ul.flags li .src { display: none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Rug<span>-Scout</span></h1>
-    <p>Rug-risk checks for Solana tokens, every verdict tied to a CoinGecko onchain data point.</p>
+    <div>
+      <h1>Rug<span>-Scout</span></h1>
+      <p>Rug-risk checks for Solana tokens, every verdict tied to a CoinGecko onchain data point.</p>
+    </div>
+    <button id="walletBtn" type="button">Connect wallet</button>
   </header>
 
   <div class="banner" id="judge" hidden>Judge Mode is on: scans are free. Paying 0.02 USDC on Solana is optional and shows the paid flow.</div>
@@ -87,6 +113,16 @@
     <button class="chip" type="button" data-token="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC (issuer-controlled, by design)</button>
   </div>
 
+  <section class="card" id="walletCard" hidden>
+    <h2>Your wallet</h2>
+    <p class="sub" id="walletSub"></p>
+    <table>
+      <thead><tr><th>Token</th><th style="text-align:right">Amount</th><th style="text-align:right">Value</th><th></th></tr></thead>
+      <tbody id="walletRows"></tbody>
+    </table>
+    <div class="note" id="walletNote"></div>
+  </section>
+
   <div class="status" id="status" role="status" aria-live="polite"></div>
 
   <section class="card" id="result" hidden>
@@ -99,7 +135,16 @@
         <div class="mono" id="coverage"></div>
       </div>
     </div>
+    <div class="holders" id="holders" hidden>
+      <div class="lbl"><span>Who holds the supply</span><span id="holderCount"></span></div>
+      <div class="hbar" id="hbar"></div>
+      <div class="legend" id="hlegend"></div>
+    </div>
     <ul class="flags" id="flags"></ul>
+    <div class="chart" id="chart" hidden>
+      <div class="lbl"><span id="chartTitle"></span><span id="chartStat"></span></div>
+      <svg id="chartSvg" viewBox="0 0 800 220" role="img" aria-label="Price and volume chart"></svg>
+    </div>
     <pre class="memo" id="memo"></pre>
     <div class="meta">
       <div><span>Top pool</span><span id="pool">–</span></div>
@@ -108,7 +153,7 @@
     </div>
     <div class="pay" id="payBox" hidden>
       <p id="payText"></p>
-      <button class="primary" id="payBtn" type="button">Pay with Phantom</button>
+      <button class="primary" id="payBtn" type="button">Pay with wallet</button>
     </div>
   </section>
 
@@ -131,6 +176,11 @@
       <thead><tr><th>Recent call</th><th>Score</th><th>Liquidity after 24h</th><th>Price after 24h</th><th></th></tr></thead>
       <tbody id="trackRecent"></tbody>
     </table>
+    <div class="alerts" id="alerts" hidden>
+      <h3>Rug-in-progress alerts</h3>
+      <table><tbody id="alertRows"></tbody></table>
+      <div class="note" id="alertRule"></div>
+    </div>
     <div class="note" id="trackNote"></div>
   </section>
 
@@ -177,15 +227,22 @@ function render(r) {
   $("coverage").textContent = `${r.coverage.known}/${r.coverage.total} checks had data` + (r.data_errors && r.data_errors.length ? ` · missing: ${r.data_errors.join(", ")}` : "");
 
   const list = $("flags"); list.replaceChildren();
+  const hdr = el("li", null, "hdr");
+  const srcHdr = el("span", "Source"); srcHdr.classList.add("src");
+  hdr.append(el("span"), el("span", "Check"), el("span", "Value", "val"), el("span", "Risk points", "pts"), srcHdr);
+  list.append(hdr);
   for (const f of r.flags) {
     const li = el("li");
     li.append(el("span", null, "dot s-" + f.status), el("span", f.label), el("span", f.value ?? "no data", "val"),
-      el("span", f.points ? "+" + f.points : "0", "pts"));
-    const src = link(f.source_url, "source"); src.classList.add("src"); li.append(src);
+      el("span", f.points ? "+" + f.points + " pts" : "–", f.points ? "pts hit" : "pts"));
+    const src = link(f.source_url, "GeckoTerminal ↗"); src.classList.add("src"); li.append(src);
     li.title = f.status === "unknown" ? "No data: not counted as safe or risky" : f.status;
     list.append(li);
   }
   $("memo").textContent = r.memo;
+  renderHolders(r.holders);
+  $("chart").hidden = true;
+  if (r.top_pool?.address) loadChart(r.top_pool.address, r.token);
 
   const pool = $("pool"); pool.replaceChildren();
   if (r.top_pool) {
@@ -236,9 +293,10 @@ function renderPending(token) {
 }
 
 async function pay() {
-  const provider = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
-  if (!provider) { setStatus("Phantom wallet not found. Install it, or use Judge Mode.", true); return; }
   if (!current) return;
+  const w = wallet || await connectWallet();
+  if (!w) return;
+  const provider = w.provider;
   $("payBtn").disabled = true;
   try {
     setStatus("Preparing the USDC payment…");
@@ -251,7 +309,7 @@ async function pay() {
     const web3 = await import("https://esm.sh/@solana/web3.js@1.98.0");
     const spl = await import("https://esm.sh/@solana/spl-token@0.4.9");
 
-    const { publicKey } = await provider.connect();
+    const publicKey = new web3.PublicKey(w.address);
     const mint = new web3.PublicKey(p.mint), receiver = new web3.PublicKey(p.receiver);
     const source = spl.getAssociatedTokenAddressSync(mint, publicKey);
     const dest = spl.getAssociatedTokenAddressSync(mint, receiver);
@@ -261,7 +319,7 @@ async function pay() {
       spl.createTransferCheckedInstruction(source, mint, dest, publicKey, BigInt(p.amount_atomic), p.decimals),
       new web3.TransactionInstruction({ keys: [], programId: new web3.PublicKey(MEMO_PROGRAM), data: Buffer.from(p.memo, "utf8") }),
     );
-    setStatus("Approve the payment in Phantom…");
+    setStatus(`Approve the payment in ${w.name}…`);
     const { signature } = await provider.signAndSendTransaction(tx);
 
     for (let i = 0; i < 20; i++) {
@@ -303,6 +361,139 @@ $("scoutBtn").addEventListener("click", scoutNew);
 $("payBtn").addEventListener("click", pay);
 document.querySelectorAll("[data-token]").forEach((b) => b.addEventListener("click", () => { $("token").value = b.dataset.token; scan(b.dataset.token); }));
 
+// ---------------------------------------------------------------- holders and chart
+const HOLDER_PARTS = [["top_10", "Top 10", "#ff6b5e"], ["11_20", "11–20", "#f4c04e"], ["21_40", "21–40", "#6fb3ff"], ["rest", "Everyone else", "#6fd08c"]];
+
+function renderHolders(h) {
+  const dist = h?.distribution || {};
+  const parts = HOLDER_PARTS.filter(([k]) => dist[k] != null);
+  $("holders").hidden = parts.length === 0;
+  if (!parts.length) return;
+  const total = parts.reduce((a, [k]) => a + dist[k], 0) || 1;
+  const bar = $("hbar"), legend = $("hlegend"); bar.replaceChildren(); legend.replaceChildren();
+  for (const [k, label, color] of parts) {
+    const seg = el("span"); seg.style.width = (dist[k] / total * 100) + "%"; seg.style.background = color; seg.title = `${label}: ${dist[k].toFixed(1)}%`;
+    bar.append(seg);
+    const item = el("span"); const sw = el("i"); sw.style.background = color; item.append(sw, document.createTextNode(`${label} ${dist[k].toFixed(1)}%`));
+    legend.append(item);
+  }
+  $("holderCount").textContent = h.count != null ? `${h.count.toLocaleString("en-US")} holders · CoinGecko` : "CoinGecko";
+}
+
+function priceText(v) { if (v == null) return "–"; return v >= 1 ? "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "$" + v.toPrecision(3); }
+
+async function loadChart(pool, token) {
+  const asked = current;
+  const { status, body } = await api(`/v1/chart?pool=${encodeURIComponent(pool)}&token=${encodeURIComponent(token)}`);
+  if (status !== 200 || asked !== current || !body.candles || body.candles.length < 2) return;
+  const c = body.candles, NS = "http://www.w3.org/2000/svg", W = 800, H = 220, PT = 14, PB = 56, VH = 40;
+  const svg = $("chartSvg"); svg.replaceChildren();
+  const prices = c.map((x) => x[1]), vols = c.map((x) => x[2]);
+  let lo = Math.min(...prices), hi = Math.max(...prices); if (hi === lo) { hi *= 1.01; lo *= 0.99; }
+  const vmax = Math.max(...vols) || 1, step = W / (c.length - 1);
+  const y = (p) => PT + (hi - p) / (hi - lo) * (H - PT - PB);
+  const mk = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+  c.forEach((x, i) => {
+    const h = x[2] / vmax * VH;
+    svg.append(mk("rect", { x: Math.max(0, i * step - step * 0.35), y: H - 18 - h, width: Math.max(1, step * 0.7), height: h, fill: "#2c3440" }));
+  });
+  const pts = c.map((x, i) => `${(i * step).toFixed(1)},${y(x[1]).toFixed(1)}`);
+  const rising = prices[prices.length - 1] >= prices[0], color = rising ? "#6fd08c" : "#ff6b5e";
+  svg.append(mk("polygon", { points: `0,${H - PB} ${pts.join(" ")} ${W},${H - PB}`, fill: color, opacity: "0.10" }));
+  svg.append(mk("polyline", { points: pts.join(" "), fill: "none", stroke: color, "stroke-width": "2", "stroke-linejoin": "round" }));
+  const text = (x, yy, s, anchor) => { const t = mk("text", { x, y: yy, fill: "#8d96a5", "font-size": "12", "text-anchor": anchor, "font-family": "ui-monospace, monospace" }); t.textContent = s; svg.append(t); };
+  const when = (ts) => new Date(ts * 1000).toISOString().slice(5, 16).replace("T", " ");
+  text(6, H - 4, when(c[0][0]), "start"); text(W - 6, H - 4, when(c[c.length - 1][0]) + " UTC", "end");
+  text(W - 6, PT + 10, priceText(hi), "end"); text(W - 6, H - PB - 4, priceText(lo), "end");
+  const change = (prices[prices.length - 1] - prices[0]) / prices[0] * 100;
+  const span = body.timeframe === "hour" ? `${Math.round(c.length * body.aggregate / 24)}d, ${body.aggregate}h candles` : `${Math.round(c.length * body.aggregate / 60)}h, ${body.aggregate}m candles`;
+  $("chartTitle").textContent = `Price and volume (top pool) · ${span} · ${body.source}`;
+  const stat = $("chartStat"); stat.replaceChildren(document.createTextNode(priceText(prices[prices.length - 1]) + " "));
+  stat.append(el("span", `${change >= 0 ? "+" : ""}${isFinite(change) ? change.toFixed(1) : "–"}%`, change >= 0 ? "up" : "down"));
+  $("chart").hidden = false;
+}
+
+// ---------------------------------------------------------------- wallet
+const WALLETS = [
+  ["Phantom", () => (window.phantom?.solana?.isPhantom ? window.phantom.solana : null)],
+  ["Solflare", () => (window.solflare?.isSolflare ? window.solflare : null)],
+  ["Backpack", () => (window.backpack?.isBackpack ? window.backpack : null)],
+  ["Wallet", () => window.solana || null],
+];
+let wallet = null;
+const listening = new WeakSet();
+
+function findWallet() {
+  for (const [name, get] of WALLETS) { const provider = get(); if (provider) return { name, provider }; }
+  return null;
+}
+function short(a) { return a.slice(0, 4) + "…" + a.slice(-4); }
+function amountText(v) { return v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(2) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "k" : v.toLocaleString("en-US", { maximumFractionDigits: 4 }); }
+
+async function connectWallet(silent = false) {
+  const found = findWallet();
+  if (!found) { if (!silent) setStatus("No Solana wallet found. Install Phantom, Solflare or Backpack, then reload.", true); return null; }
+  if (silent && found.name !== "Phantom") return null;  // only Phantom supports a silent reconnect
+  try {
+    const res = await found.provider.connect(silent ? { onlyIfTrusted: true } : undefined);
+    const key = res?.publicKey || found.provider.publicKey;
+    if (!key) throw new Error("The wallet did not share an address.");
+    wallet = { ...found, address: key.toString() };
+    if (!listening.has(found.provider) && found.provider.on) {
+      listening.add(found.provider);
+      found.provider.on("disconnect", walletGone);
+      found.provider.on("accountChanged", (next) => { if (next && wallet) { wallet.address = next.toString(); showWallet(); } else walletGone(); });
+    }
+    showWallet();
+    return wallet;
+  } catch (e) {
+    if (!silent) setStatus(e?.message || "Wallet connection was rejected.", true);
+    return null;
+  }
+}
+
+function walletGone() {
+  wallet = null;
+  $("walletBtn").textContent = "Connect wallet"; $("walletBtn").classList.remove("on"); $("walletBtn").title = "";
+  $("walletCard").hidden = true;
+}
+
+async function toggleWallet() {
+  if (!wallet) return connectWallet();
+  try { await wallet.provider.disconnect?.(); } catch {}
+  walletGone();
+}
+
+async function showWallet() {
+  const w = wallet; if (!w) return;
+  $("walletBtn").textContent = short(w.address); $("walletBtn").classList.add("on"); $("walletBtn").title = `${w.name} connected. Click to disconnect.`;
+  $("walletCard").hidden = false;
+  $("walletSub").textContent = `${w.name} · ${short(w.address)} · loading balances…`;
+  $("walletRows").replaceChildren(); $("walletNote").textContent = "";
+  const { status, body } = await api(`/v1/wallet?owner=${encodeURIComponent(w.address)}`);
+  if (wallet !== w) return;
+  if (status !== 200) { $("walletSub").textContent = `${w.name} · ${short(w.address)} · ${body.message || "balances unavailable"}`; return; }
+  const price = Number(health?.payments?.price_usdc || 0);
+  const payable = !health?.payments?.configured ? "" : body.usdc >= price ? " · enough USDC for paid scans" : ` · needs ${price} USDC for a paid scan`;
+  $("walletSub").textContent = `${w.name} · ${short(w.address)} · USDC ${amountText(body.usdc)}${payable}`;
+  const rows = $("walletRows");
+  for (const t of body.tokens) {
+    const tr = el("tr");
+    const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${t.mint}`, t.symbol ? "$" + t.symbol : short(t.mint)));
+    if (t.name) name.append(el("span", " " + t.name, "mono"));
+    const btn = el("button", "Scan", "chip"); btn.type = "button";
+    btn.onclick = () => { $("token").value = t.mint; scan(t.mint); $("status").scrollIntoView({ behavior: "smooth", block: "center" }); };
+    const act = el("td"); act.append(btn);
+    tr.append(name, el("td", amountText(t.amount), "num"), el("td", t.value_usd == null ? "–" : usd(t.value_usd), "num"), act);
+    rows.append(tr);
+  }
+  if (!body.tokens.length) { const tr = el("tr"); tr.append(el("td", "No SPL tokens besides USDC.")); rows.append(tr); }
+  $("walletNote").textContent = (body.truncated ? `Showing ${body.tokens.length} of ${body.token_count} tokens. ` : "") + body.attribution;
+}
+
+$("walletBtn").addEventListener("click", toggleWallet);
+window.addEventListener("load", () => connectWallet(true));
+
 function pct(v) { if (v == null) return "no data"; const n = Math.round(v) || 0; return (n > 0 ? "+" : "") + n + "%"; }
 
 async function loadTrack() {
@@ -328,6 +519,19 @@ async function loadTrack() {
       const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${r.token}`, r.symbol ? "$" + r.symbol : r.token.slice(0, 6) + "…"));
       tr.append(name, el("td", `${r.score} · ${TIER[r.tier]}`), el("td", pct(r.liquidity_change_pct)), el("td", pct(r.price_change_pct)), el("td", r.rugged ? "rugged" : "still there", r.rugged ? "rug" : "alive"));
       recent.append(tr);
+    }
+    const al = t.alerts;
+    if (al && al.recent && al.recent.length) {
+      const rows = $("alertRows"); rows.replaceChildren();
+      for (const a of al.recent) {
+        const tr = el("tr");
+        const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${a.token}`, a.symbol ? "$" + a.symbol : a.token.slice(0, 6) + "…"));
+        tr.append(name, el("td", `liquidity ${pct(a.liquidity_change_pct)} in ${Math.round(a.hours_after)}h`, "rug"),
+          el("td", `scored ${a.score} · ${TIER[a.tier]} at detection`), el("td", new Date(a.alerted_at).toISOString().slice(5, 16).replace("T", " ") + " UTC", "mono"));
+        rows.append(tr);
+      }
+      $("alertRule").textContent = `${al.count} alert(s) so far. Rule: ${al.rule}. Sent to Telegram as they happen.`;
+      $("alerts").hidden = false;
     }
     const note = $("trackNote"); note.replaceChildren(document.createTextNode(`Rugged = ${t.definition.rugged}. `));
     if (t.source_url) note.append(link(t.source_url, "Raw data, committed hourly"));

@@ -1,6 +1,6 @@
 # Rug-Scout: a Solana rug-risk agent grounded in CoinGecko onchain data
 
-Paste a Solana token mint. Rug-Scout pulls the token's security facts, holder spread and pools from the CoinGecko onchain API, scores eight rug signals, and writes a short due-diligence memo in which **every number links to the GeckoTerminal page it came from**. It also scouts the newest Solana pools on its own, posts a twice-daily Telegram brief, and sells single scans for **0.02 USDC paid on Solana**, verified on-chain.
+Paste a Solana token mint. Rug-Scout pulls the token's security facts, holder spread and pools from the CoinGecko onchain API, scores nine rug signals, and writes a short due-diligence memo in which **every number links to the GeckoTerminal page it came from**. It also scouts the newest Solana pools on its own, posts a twice-daily Telegram brief, and sells single scans for **0.02 USDC paid on Solana**, verified on-chain.
 
 Built for the long tail: the thousands of fresh Solana tokens with no CEX listing, no audit and no track record, where a buyer has minutes to decide.
 
@@ -22,7 +22,7 @@ uvicorn api.index:app --port 8000
 Open http://localhost:8000, then:
 
 1. Click **Scout new pools**: Rug-Scout lists the newest Solana pools, scored, riskiest first.
-2. Open one: each of the eight checks shows its value, its points and a **source** link.
+2. Open one: each check shows its value, its points and a **source** link.
 3. Compare with **USDC**: its mint and freeze authority are shown as issuer context, not as rug risk (see *Grounding rules*).
 
 Or from the terminal:
@@ -35,9 +35,10 @@ curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1
 
 | | |
 |---|---|
-| **Scan** | `GET /v1/scan?token=<mint>`: eight checks, a 0–100 score, a tier, a memo, the deepest pool, and the current Solana priority-fee level for that pool. |
+| **Scan** | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, the deepest pool, and the current Solana priority-fee level for that pool. |
 | **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
 | **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
+| **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
 | **Pay** | Without Judge Mode, a scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the web page does it with Phantom), then retries with the transaction signature. |
 
 ## Track record: does the score predict rugs?
@@ -53,6 +54,41 @@ The files are append-only and every hourly commit is in the branch history, so a
 
 Setup: add the `COINGECKO_API_KEY` repository secret, then run *Rug-Scout track record* once from the Actions tab. The `track-record` branch is created on the first run; `vercel.json` stops Vercel from deploying it.
 
+## Live rug watch
+
+Inside the same hourly run, every token scored in the last 24 hours (with at least $1,000 of liquidity) is checked again. When its liquidity has fallen 50% or more since Rug-Scout first saw it, the tracker:
+
+- posts **🚨 Rug in progress** to the Telegram channel (repository secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), with the drop, the hours since detection and the score it had at detection;
+- appends the alert, with its timestamp, to `track/alerts.jsonl` on the `track-record` branch, so anyone can check that the alert came before the token was fully drained;
+- shows it on the page under *Rug-in-progress alerts*.
+
+Each token is alerted once. Scans also read the top pool's recent trades: a creator wallet dumping into the pool is a scored risk (see *Scoring*).
+
+## For AI agents: MCP server with pay-per-call
+
+`python -m rugscout.mcp_server` exposes Rug-Scout to Claude and any MCP client:
+
+| Tool | |
+|---|---|
+| `scan_token(token, payment_signature?)` | score, tier, each risk with its CoinGecko source link |
+| `scout_new_pools(limit?, payment_signature?)` | newest Solana pools, riskiest first |
+| `track_record()` | how past calls turned out, and live alerts |
+| `spending()` | payer wallet, USDC spent, budget, payments with explorer links |
+
+When the API answers `402`, the server can **pay 0.02 USDC on Solana from its own wallet and retry**: agent pays agent, per call. It signs the USDC `transferChecked` + memo transaction itself (pure Python + `cryptography`, no Solana SDK), and refuses to pay unless the asset is USDC, the memo is a Rug-Scout memo, the price is under `RUGSCOUT_MAX_PRICE_USDC` and the session stays within `RUGSCOUT_BUDGET_USDC`. Without a key it returns the payment instructions instead.
+
+```bash
+pip install -r requirements-mcp.txt
+RUGSCOUT_API_URL=https://<your-app>.vercel.app python -m rugscout.mcp_server --check
+claude mcp add rug-scout \
+  -e RUGSCOUT_API_URL=https://<your-app>.vercel.app \
+  -e RUGSCOUT_PAYER_KEY=/path/to/agent-wallet.json \
+  -e PYTHONPATH=/path/to/rug-scout \
+  -- python -m rugscout.mcp_server
+```
+
+Use a **dedicated wallet** holding a few USDC and a little SOL for fees. The key stays on your machine and is only used to sign USDC payments to the API's receiver. `RUGSCOUT_ALWAYS_PAY=1` pays even when the API runs in Judge Mode, to show the paid flow.
+
 ## Scoring
 
 Each check adds points only when CoinGecko data shows the risk. The score is the sum, capped at 100.
@@ -63,6 +99,7 @@ Each check adds points only when CoinGecko data shows the risk. The score is the
 | Mint authority | still enabled | 35 | token info |
 | Freeze authority | still enabled | 25 | token info |
 | Creator wallet | still holds over 10% of supply | 25 | token info `developer_holding_percentage` |
+| Creator selling | the creator wallet (`developer_address`) sold $1,000+ or 3+ times in the top pool's recent trades | 30 | pool trades `tx_from_address`, `from_token_address`, `volume_in_usd` |
 | Holder concentration | top 10 holders own over 60% | 20 | token info `holders.distribution_percentage` |
 | Thin liquidity | under $20k across all pools | 15 | token pools `reserve_in_usd` |
 | Young pool | oldest pool under 48 h old | 10 | token pools `pool_created_at` |
@@ -93,6 +130,9 @@ All under `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` hea
 | `/onchain/networks/solana/tokens/{address}/top_holders` | top-holder list shown with a scan (not scored) | Analyst+ |
 | `/onchain/pools/megafilter` | newest Solana pools for the scout | Analyst+ |
 | `/onchain/networks/solana/new_pools` | fallback for the scout | Demo+ |
+| `/onchain/networks/solana/pools/{pool}/trades` | creator-wallet sales in the top pool | Demo+ |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | price and volume chart (7 days of 4h candles, or 24h of 15m candles for young pools) | Demo+ |
+| `/onchain/networks/solana/tokens/multi/{addresses}` | names and USD prices of a connected wallet's tokens | Demo+ |
 
 Scans are cached for 5 minutes per instance to spare the rate limit.
 
@@ -101,7 +141,8 @@ Scans are cached for 5 minutes per instance to spare the rate limit.
 - **Paid scans in SPL-USDC, verified on-chain.** The server reads the transaction with `getTransaction` and accepts it only if it succeeded, is at most 15 minutes old, raised the receiver's USDC balance by at least the price (`postTokenBalances − preTokenBalances`, mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), and carries the memo `rugscout:<token>`. The memo binds a payment to one token, so a payment for token A cannot unlock token B.
 - **One payment, one scan.** The signature is claimed with `SET NX` in Upstash Redis (in memory without it). If the scan then fails on our side, the claim is released and the same payment can be retried.
 - **Priority-fee context.** Each scan includes the current fee level for the token's deepest pool from `getRecentPrioritizationFees` (p50/p75 in micro-lamports per compute unit), with plain advice on whether to raise the priority fee before swapping.
-- **Phantom checkout on the page.** The page builds one transaction: create the receiver's USDC account if needed (idempotent), `transferChecked` the price, add the memo. The recent blockhash comes from the server, so a keyed RPC URL never reaches the browser.
+- **Wallet holdings.** A connected wallet's token accounts are read with `getTokenAccountsByOwner` for the SPL Token and Token-2022 programs, so users can scan what they hold.
+- **Wallet checkout on the page.** The page builds one transaction: create the receiver's USDC account if needed (idempotent), `transferChecked` the price, add the memo. The recent blockhash comes from the server, so a keyed RPC URL never reaches the browser.
 
 ### Paying from any client
 
@@ -128,6 +169,8 @@ While the transaction is not visible yet, the API answers `402` with `"retryable
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
 | `GET /v1/track-record` | free | hourly track-record summary |
+| `GET /v1/chart?pool=&token=` | free | price and volume candles for the chart |
+| `GET /v1/wallet?owner=` | free | a wallet's USDC balance and SPL tokens (Solana RPC `getTokenAccountsByOwner`, both token programs), named and valued with CoinGecko |
 
 Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to CoinGecko, `402` payment required, `429` Judge Mode rate limit, `502`/`503` upstream unavailable (`"retryable": true`).
 
@@ -177,14 +220,18 @@ rugscout/coingecko.py   CoinGecko onchain client and parsers
 rugscout/scoring.py     the eight checks, tiers and memo
 rugscout/solana_pay.py  on-chain USDC payment verification
 rugscout/congestion.py  priority-fee levels
+rugscout/wallet.py      a wallet's SPL holdings from Solana RPC
 rugscout/claims.py      single-use claims (Upstash Redis REST or memory)
 rugscout/service.py     orchestration used by the API and the brief
 rugscout/app.py         HTTP layer (Starlette)
 rugscout/brief.py       Telegram brief logic; scripts/brief.py runs it
 rugscout/track.py       track record: observe, follow up, summarize; scripts/track.py runs it
+rugscout/solana_tx.py   base58, keypair, signed USDC + memo transaction
+rugscout/agent_client.py  API client that pays 402s within a budget
+rugscout/mcp_server.py  MCP tools for AI agents
 rugscout/static/        the web page
 ```
 
 ## Attribution
 
-Data provided by [CoinGecko](https://www.coingecko.com/en/api). Rug-Scout is a risk screen, not financial advice: a low score means none of these eight checks found a problem in the data available, not that a token is safe.
+Data provided by [CoinGecko](https://www.coingecko.com/en/api). Rug-Scout is a risk screen, not financial advice: a low score means none of these checks found a problem in the data available, not that a token is safe.

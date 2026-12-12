@@ -68,7 +68,7 @@ def test_two_runs_24h_apart(tmp_path):
         f"/tokens/{RUG}/pools": pools(pool(RUG_POOL, RUG, reserve=10_000, vol=50_000, created="2026-12-12T09:00:00Z")),
     })
     first = asyncio.run(run_track(make_scout(fake, T0), tmp_path, now=T0))
-    assert first["observed"] == 1 and first["last_run"] == {"new": 1, "followed_up": 0, "due": 0, "errors": []}
+    assert first["observed"] == 1 and first["last_run"] == {"new": 1, "followed_up": 0, "due": 0, "watched": 0, "alerts": 0, "errors": []}
     again = asyncio.run(run_track(make_scout(fake, T0), tmp_path, now=T0 + timedelta(hours=1)))
     assert again["observed"] == 1  # never scored twice
 
@@ -100,3 +100,47 @@ def test_track_record_route():
     s2 = settings(judge_mode=True)
     status, _, body = call(create_app(s2, RugScout(s2, get_json=fake.get_json)), "/v1/track-record")
     assert status == 200 and body == {"available": False, "reason": "not configured"}
+
+
+def test_liquidity_pull_alerts_once_within_the_window(tmp_path):
+    fake = FakeHTTP({
+        "/onchain/pools/megafilter": pools(pool(RUG_POOL, RUG, reserve=10_000, vol=50_000, created="2026-12-12T09:00:00Z")),
+        f"/tokens/{RUG}/info": token_info(RUG),
+        f"/tokens/{RUG}/pools": pools(pool(RUG_POOL, RUG, reserve=10_000, vol=50_000, created="2026-12-12T09:00:00Z")),
+    })
+    sent = []
+
+    async def alert(item):
+        sent.append(item)
+
+    asyncio.run(run_track(make_scout(fake, T0), tmp_path, now=T0, alert=alert))
+    fake.routes[f"/tokens/{RUG}/pools"] = pools(pool(RUG_POOL, RUG, reserve=3_000, vol=50_000, created="2026-12-12T09:00:00Z"))
+    t1 = T0 + timedelta(hours=3)
+    s1 = asyncio.run(run_track(make_scout(fake, t1), tmp_path, now=t1, alert=alert))
+    assert s1["last_run"]["alerts"] == 1 and len(sent) == 1
+    assert sent[0]["liquidity_change_pct"] == -70.0 and sent[0]["hours_after"] == 3.0
+    t2 = T0 + timedelta(hours=4)
+    s2 = asyncio.run(run_track(make_scout(fake, t2), tmp_path, now=t2, alert=alert))
+    assert s2["last_run"]["alerts"] == 0 and len(sent) == 1  # one alert per token
+    assert s2["alerts"]["count"] == 1 and s2["alerts"]["recent"][0]["token"] == RUG
+    assert len((tmp_path / "alerts.jsonl").read_text().splitlines()) == 1
+
+
+def test_small_drop_or_tiny_pool_does_not_alert(tmp_path):
+    fake = FakeHTTP({
+        "/onchain/pools/megafilter": pools(pool(RUG_POOL, RUG, reserve=500, vol=10, created="2026-12-12T09:00:00Z")),
+        f"/tokens/{RUG}/info": token_info(RUG),
+        f"/tokens/{RUG}/pools": pools(pool(RUG_POOL, RUG, reserve=500, vol=10, created="2026-12-12T09:00:00Z")),
+    })
+    asyncio.run(run_track(make_scout(fake, T0), tmp_path, now=T0))
+    fake.routes[f"/tokens/{RUG}/pools"] = pools(pool(RUG_POOL, RUG, reserve=10, vol=1, created="2026-12-12T09:00:00Z"))
+    t1 = T0 + timedelta(hours=2)
+    summary = asyncio.run(run_track(make_scout(fake, t1), tmp_path, now=t1))
+    assert summary["last_run"]["watched"] == 0 and summary["alerts"]["count"] == 0  # $500 pool: below the watch floor
+
+
+def test_alert_message():
+    from rugscout.telegram import format_alert
+    text = format_alert({"token": RUG, "symbol": "RUG", "tier": "high", "score": 85, "hours_after": 3.0,
+                         "liquidity_before": 10_000.0, "liquidity_now": 3_000.0, "liquidity_change_pct": -70.0})
+    assert text.startswith("🚨 Rug in progress: $RUG") and "-70% ($10,000 → $3,000) in 3h" in text and "85/100 (HIGH risk)" in text

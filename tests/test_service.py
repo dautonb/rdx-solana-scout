@@ -114,3 +114,24 @@ def test_scout_falls_back_and_skips_quote_assets():
     report = asyncio.run(scout.scout_new_pools(limit=5))
     assert report["source"] == "new_pools"
     assert [r["token"] for r in report["results"]] == [RUG]
+
+
+def test_scan_reads_creator_sales_from_top_pool_trades():
+    dev = "Dev" + "1" * 41
+    trades = {"data": [{"type": "trade", "attributes": {"tx_from_address": dev, "from_token_address": RUG, "to_token_address": WSOL,
+                                                          "volume_in_usd": "2500", "kind": "sell"}}]}
+    scout, fake = scout_with(rug_routes(**{f"/pools/{RUG_POOL}/trades": trades}), rpc={})
+    result = asyncio.run(scout.scan(RUG, with_congestion=False))
+    flag = next(f for f in result["flags"] if f["key"] == "creator_selling")
+    assert flag["status"] == "risk" and "$2.5k in 1 trade(s)" in flag["label"]
+
+
+def test_chart_falls_back_to_minutes_for_young_pools():
+    few = {"data": {"attributes": {"ohlcv_list": [[1_765_500_000, 1, 1, 1, 0.002, 10]]}}}
+    many = {"data": {"attributes": {"ohlcv_list": [[1_765_500_000 + i * 900, 1, 1, 1, 0.001 * i, 5] for i in range(10)]}}}
+    scout, fake = scout_with({f"/pools/{RUG_POOL}/ohlcv/hour": few, f"/pools/{RUG_POOL}/ohlcv/minute": many}, rpc={})
+    chart = asyncio.run(scout.chart(RUG_POOL, RUG))
+    assert chart["timeframe"] == "minute" and chart["aggregate"] == 15 and len(chart["candles"]) == 10
+    assert chart["candles"][0] == [1_765_500_000, 0.0, 5.0]
+    with pytest.raises(InvalidInput):
+        asyncio.run(scout.chart("bad"))

@@ -20,6 +20,7 @@ PATHS = {
     "top_holders": "/onchain/networks/{network}/tokens/{address}/top_holders",  # Analyst plan or above
     "new_pools": "/onchain/networks/{network}/new_pools",
     "megafilter": "/onchain/pools/megafilter",  # Analyst plan or above
+    "pool_trades": "/onchain/networks/{network}/pools/{pool}/trades",
 }
 
 GECKOTERMINAL = "https://www.geckoterminal.com"
@@ -65,6 +66,7 @@ class TokenFacts:
     holders_updated: Optional[str] = None
     developer_address: Optional[str] = None
     developer_holding_pct: Optional[float] = None
+    holder_distribution: Dict[str, float] = field(default_factory=dict)  # top_10, 11_20, 21_40, rest (% of supply)
 
     @property
     def regulated_issuer(self) -> bool:
@@ -196,6 +198,7 @@ def parse_token_info(payload: Any, address: str) -> TokenFacts:
         holders_updated=holders.get("last_updated"),
         developer_address=attrs.get("developer_address") if isinstance(attrs.get("developer_address"), str) else None,
         developer_holding_pct=_to_float(attrs.get("developer_holding_percentage")),
+        holder_distribution={k: v for k in ("top_10", "11_20", "21_40", "rest") if (v := _to_float(distribution.get(k))) is not None},
     )
 
 
@@ -261,6 +264,52 @@ def parse_top_holders(payload: Any) -> List[Dict[str, Any]]:
     return result
 
 
+def parse_trades(payload: Any) -> List[Dict[str, Any]]:
+    """Pool trades: who sent the transaction, which token went in and out, and its USD size."""
+    items = payload.get("data") if isinstance(payload, dict) else None
+    trades = []
+    for item in items if isinstance(items, list) else []:
+        attrs = item.get("attributes") if isinstance(item, dict) and isinstance(item.get("attributes"), dict) else None
+        if not attrs:
+            continue
+        trades.append({
+            "from_address": attrs.get("tx_from_address"),
+            "from_token": attrs.get("from_token_address"),
+            "to_token": attrs.get("to_token_address"),
+            "kind": attrs.get("kind"),
+            "volume_usd": _to_float(attrs.get("volume_in_usd")) or 0.0,
+            "at": attrs.get("block_timestamp"),
+            "tx": attrs.get("tx_hash"),
+        })
+    return trades
+
+
+def parse_ohlcv(payload: Any) -> List[List[float]]:
+    """data.attributes.ohlcv_list -> [[ts, open, high, low, close, volume], ...] oldest first."""
+    data = payload.get("data") if isinstance(payload, dict) else None
+    attrs = data.get("attributes") if isinstance(data, dict) else None
+    rows = attrs.get("ohlcv_list") if isinstance(attrs, dict) else None
+    candles = []
+    for row in rows if isinstance(rows, list) else []:
+        if isinstance(row, list) and len(row) >= 6:
+            values = [_to_float(v) for v in row[:6]]
+            if all(v is not None for v in values):
+                candles.append(values)
+    candles.sort(key=lambda c: c[0])
+    return candles
+
+
+def parse_tokens_multi(payload: Any) -> Dict[str, Dict[str, Any]]:
+    items = payload.get("data") if isinstance(payload, dict) else None
+    out: Dict[str, Dict[str, Any]] = {}
+    for item in items if isinstance(items, list) else []:
+        attrs = item.get("attributes") if isinstance(item, dict) and isinstance(item.get("attributes"), dict) else {}
+        address = attrs.get("address")
+        if isinstance(address, str):
+            out[address] = {"name": attrs.get("name"), "symbol": attrs.get("symbol"), "price_usd": _to_float(attrs.get("price_usd"))}
+    return out
+
+
 # --------------------------------------------------------------------------- client
 class CoinGeckoClient:
     def __init__(
@@ -305,6 +354,27 @@ class CoinGeckoClient:
 
     async def new_pools(self, page: int = 1) -> List[PoolFacts]:
         return parse_pools(await self._get("new_pools", params={"page": str(page)}), self.network)
+
+    async def pool_trades(self, pool: str) -> List[Dict[str, Any]]:
+        return parse_trades(await self._get("pool_trades", pool=pool))
+
+    async def pool_ohlcv(self, pool: str, timeframe: str, aggregate: int, limit: int, token: Optional[str] = None) -> List[List[float]]:
+        allowed = {"day": {1}, "hour": {1, 4, 12}, "minute": {1, 5, 15}}
+        if not is_valid_address(pool) or aggregate not in allowed.get(timeframe, set()) or (token and not is_valid_address(token)):
+            raise ValueError("invalid OHLCV request")
+        url = f"{self.base_url}/onchain/networks/{self.network}/pools/{pool}/ohlcv/{timeframe}"
+        params = {"aggregate": str(aggregate), "limit": str(max(1, min(limit, 1000))), "currency": "usd"}
+        if token:
+            params["token"] = token
+        return parse_ohlcv(await self._fetch(url, params=params, headers=self._headers(), timeout=self.timeout))
+
+    async def tokens_multi(self, addresses: List[str]) -> Dict[str, Dict[str, Any]]:
+        """Name, symbol and USD price for up to 30 tokens in one call."""
+        addresses = [a for a in addresses if is_valid_address(a)][:30]
+        if not addresses:
+            return {}
+        url = f"{self.base_url}/onchain/networks/{self.network}/tokens/multi/{','.join(addresses)}"
+        return parse_tokens_multi(await self._fetch(url, params=None, headers=self._headers(), timeout=self.timeout))
 
     async def megafilter_new_pools(self, networks: str, extra: Optional[Dict[str, str]] = None) -> List[PoolFacts]:
         params = {"networks": networks, "sort": "pool_created_at_desc", "page": "1"}

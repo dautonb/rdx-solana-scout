@@ -1,0 +1,4 @@
+# For running the MCP server (python -m rugscout.mcp_server); not needed on Vercel.
+-r requirements.txt
+mcp>=1.10
+cryptography>=42

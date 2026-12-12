@@ -20,6 +20,7 @@ WEIGHTS = {
     "mint_authority": 35,
     "freeze_authority": 25,
     "dev_holding": 25,
+    "creator_selling": 30,
     "lp_lock": 25,  # only when CoinGecko reports a locked share for the pool
     "holder_concentration": 20,
     "thin_liquidity": 15,
@@ -36,6 +37,8 @@ THRESHOLDS = {
     "volume_to_liquidity": 30.0,  # 24h volume / liquidity above this suggests wash trading
     "lp_locked_min_pct": 50.0,  # less than this share of the top pool's liquidity locked or burned
     "dev_holding_pct": 10.0,  # the creator wallet still holds more than this share of supply
+    "creator_sold_usd": 1_000.0,  # creator wallet sold at least this much in the top pool's recent trades
+    "creator_sell_count": 3,  # ... or at least this many times
     "inactive_volume_usd": 1_000.0,  # 24h volume across all pools below this: barely traded
 }
 
@@ -116,6 +119,7 @@ def score_token(
     pools: List[PoolFacts],
     network: str = "solana",
     now: Optional[datetime] = None,
+    top_pool_trades: Optional[List[Dict[str, Any]]] = None,  # None = not fetched
 ) -> ScanResult:
     now = now or datetime.now(timezone.utc)
     t_url = token_url(network, token.address)
@@ -151,6 +155,21 @@ def score_token(
         flags.append(_flag("dev_holding", label, status, f"{pct:.1f}%", t_url))
     else:
         flags.append(_flag("dev_holding", "Creator wallet holding", "unknown", "no data", t_url))
+
+    # 4c. Creator wallet selling into the deepest pool (recent trades)
+    dev = token.developer_address
+    if dev and top_pool_trades is not None:
+        sells = [t for t in top_pool_trades if t.get("from_address") == dev and t.get("from_token") == token.address]
+        sold = sum(t.get("volume_usd") or 0.0 for t in sells)
+        if not sells:
+            flags.append(_flag("creator_selling", "No sales by the creator wallet in the top pool's recent trades", "ok", "none", p_url))
+        else:
+            heavy = sold >= THRESHOLDS["creator_sold_usd"] or len(sells) >= THRESHOLDS["creator_sell_count"]
+            label = f"Creator wallet sold {_usd(sold)} in {len(sells)} trade(s) in the top pool's recent trades"
+            flags.append(_flag("creator_selling", label + (" (dumping)" if heavy else ""), "risk" if heavy else "info", f"{_usd(sold)} / {len(sells)}", p_url))
+    else:
+        reason = "no creator address from CoinGecko" if not dev else "trades unavailable"
+        flags.append(_flag("creator_selling", f"Creator wallet sales ({reason})", "unknown", "no data", p_url))
 
     # 5. Holder concentration
     if token.top10_pct is not None:
@@ -248,6 +267,7 @@ def score_token(
             "updated": token.holders_updated,
             "developer_address": token.developer_address,
             "developer_holding_pct": token.developer_holding_pct,
+            "distribution": token.holder_distribution,
         },
         gt_score=token.gt_score,
         links=links,

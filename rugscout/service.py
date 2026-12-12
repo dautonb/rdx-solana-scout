@@ -15,6 +15,7 @@ from .claims import ClaimStore
 from .coingecko import CoinGeckoClient, TokenFacts, is_valid_address
 from .config import Settings
 from .congestion import fetch_congestion
+from .wallet import fetch_holdings
 from .http import GetJSON, PostJSON, UpstreamError, http_get_json
 from .scoring import score_token
 from .solana_pay import (
@@ -82,7 +83,14 @@ class RugScout:
 
         facts = TokenFacts(address=token) if info_failed else info
         pool_list = [] if pools_failed else pools
-        result = score_token(facts, pool_list, self.settings.network).to_dict()
+        trades = None
+        top = max(pool_list, key=lambda p: p.reserve_usd or 0.0) if pool_list else None
+        if facts.developer_address and top is not None:
+            try:
+                trades = await self.cg.pool_trades(top.address)
+            except Exception:
+                trades = None  # reported as "no data", never as safe
+        result = score_token(facts, pool_list, self.settings.network, top_pool_trades=trades).to_dict()
         result["data_errors"] = [name for name, failed in (("token_info", info_failed), ("pools", pools_failed)) if failed]
 
         if with_holders:
@@ -140,6 +148,55 @@ class RugScout:
     async def release_payment(self, signature: str) -> None:
         """Make a claimed payment usable again (the paid request failed on our side)."""
         await self.claims.release(self._paid_key(signature))
+
+    async def chart(self, pool: str, token: Optional[str] = None) -> Dict[str, Any]:
+        """Price and volume candles for a pool: 7 days of 4h candles, or 24h of 15-minute candles for a young pool."""
+        if not is_valid_address(pool) or (token and not is_valid_address(token)):
+            raise InvalidInput("pool and token must be Solana addresses")
+        key = f"chart:{pool}:{token}"
+        cached = self._cache.get(key)
+        if cached and cached[0] > self._clock():
+            return copy.deepcopy(cached[1])
+        timeframe, aggregate, candles = "hour", 4, await self.cg.pool_ohlcv(pool, "hour", 4, 42, token)
+        if len(candles) < 6:
+            timeframe, aggregate, candles = "minute", 15, await self.cg.pool_ohlcv(pool, "minute", 15, 96, token)
+        result = {
+            "pool": pool, "token": token, "timeframe": timeframe, "aggregate": aggregate,
+            "candles": [[int(c[0]), c[4], c[5]] for c in candles],  # [unix seconds, close USD, volume USD]
+            "source": "CoinGecko onchain OHLCV",
+        }
+        self._cache[key] = (self._clock() + 300, copy.deepcopy(result))
+        return result
+
+    async def wallet(self, owner: str, max_tokens: int = 30) -> Dict[str, Any]:
+        """USDC balance and SPL holdings of a wallet, named and valued with CoinGecko prices (cached 60s)."""
+        if not is_valid_address(owner):
+            raise InvalidInput("owner must be a Solana wallet address")
+        key = f"wallet:{owner}"
+        cached = self._cache.get(key)
+        if cached and cached[0] > self._clock():
+            return copy.deepcopy(cached[1])
+        holdings = await fetch_holdings(self.settings.solana_rpc_url, owner, post_json=self._post)
+        usdc = next((h["amount"] for h in holdings if h["mint"] == self.settings.usdc_mint), 0.0)
+        others = [h for h in holdings if h["mint"] != self.settings.usdc_mint and h["decimals"] > 0]  # decimals 0: mostly NFTs
+        shown = others[:max_tokens]
+        try:
+            meta = await self.cg.tokens_multi([h["mint"] for h in shown])
+        except Exception:
+            meta = {}
+        tokens = []
+        for h in shown:
+            m = meta.get(h["mint"], {})
+            price = m.get("price_usd")
+            tokens.append({
+                "mint": h["mint"], "symbol": m.get("symbol"), "name": m.get("name"), "amount": h["amount"],
+                "price_usd": price, "value_usd": round(h["amount"] * price, 2) if price is not None and h["amount"] is not None else None,
+            })
+        tokens.sort(key=lambda t: (t["value_usd"] is None, -(t["value_usd"] or 0)))
+        result = {"owner": owner, "usdc": usdc, "tokens": tokens, "token_count": len(others), "truncated": len(others) > len(shown),
+                  "attribution": "Balances: Solana RPC. Names and prices: CoinGecko."}
+        self._cache[key] = (self._clock() + 60, copy.deepcopy(result))
+        return result
 
     async def track_record(self) -> Dict[str, Any]:
         """The summary the hourly tracker commits to the track-record branch (cached 10 minutes)."""

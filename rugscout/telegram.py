@@ -43,6 +43,20 @@ def format_brief(results: List[Dict[str, Any]], source: str, now: datetime) -> s
     return "\n".join(kept + ["…"] + footer)
 
 
+def format_alert(alert: Dict[str, Any]) -> str:
+    name = f"${alert['symbol']}" if alert.get("symbol") else alert["token"][:6] + "…"
+    tier = {"high": "HIGH risk", "caution": "CAUTION", "low": "low risk", "unverified": "unverified"}.get(alert["tier"], alert["tier"])
+    before, now = alert.get("liquidity_before"), alert.get("liquidity_now")
+    money = f" (${before:,.0f} → ${now:,.0f})" if before is not None and now is not None else ""
+    return (
+        f"🚨 Rug in progress: {name}\n"
+        f"Liquidity {alert['liquidity_change_pct']:+.0f}%{money} in {alert['hours_after']:.0f}h.\n"
+        f"Rug-Scout scored it {alert['score']}/100 ({tier}) when it appeared.\n"
+        f"https://www.geckoterminal.com/solana/tokens/{alert['token']}\n"
+        "Data: CoinGecko onchain. Not financial advice."
+    )
+
+
 async def send_message(bot_token: str, chat_id: str, text: str, *, post_json: Optional[PostJSON] = None) -> None:
     post = post_json or http_post_json
     response = await post(
