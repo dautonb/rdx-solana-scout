@@ -29,6 +29,8 @@ from .config import USDC_DECIMALS, Settings, load_settings
 from .http import UpstreamError
 from .service import InvalidInput, RugScout, TokenNotFound
 from .solana_pay import PaymentCheck, payment_reference
+from .bot import handle_update
+from .telegram import send_message
 
 log = logging.getLogger("rugscout")
 STATIC = Path(__file__).parent / "static"
@@ -181,6 +183,8 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
                 "payments": {"configured": settings.payments_configured, "price_usdc": settings.price_usdc},
                 "coingecko_key_configured": bool(settings.coingecko_api_key),
                 "single_use_store": "upstash" if scout.claims.shared else "memory",
+                "repo_url": settings.repo_url or None,
+                "telegram_bot": settings.telegram_bot_username or None,
             }
         )
 
@@ -267,6 +271,32 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         except Exception as exc:
             return failure(exc)
 
+    async def telegram_webhook(request: Request) -> Response:
+        """Telegram calls this for each message to the bot. Guarded by the secret set with setWebhook."""
+        secret = settings.telegram_webhook_secret
+        given = request.headers.get("x-telegram-bot-api-secret-token", "")
+        if not (secret and settings.telegram_bot_token) or not hmac.compare_digest(given.encode(), secret.encode()):
+            return _error(403, "forbidden", "not a Telegram webhook call")
+        body = await request.body()
+        if len(body) > 64_000:
+            return JSONResponse({"ok": True})
+        try:
+            import json
+
+            update = json.loads(body)
+        except ValueError:
+            return JSONResponse({"ok": True})
+
+        async def reply(chat_id: str, text: str) -> None:
+            await send_message(settings.telegram_bot_token, chat_id, text)
+
+        site = f"https://{request.headers.get('host')}" if request.headers.get("host") else ""
+        try:
+            await handle_update(update if isinstance(update, dict) else {}, scout, scout.kv, reply, site)
+        except Exception:
+            log.exception("telegram update failed")
+        return JSONResponse({"ok": True})  # always 200, or Telegram retries the same update
+
     async def track_record(request: Request) -> Response:
         return JSONResponse(await scout.track_record(), headers={"Cache-Control": "public, max-age=300"})
 
@@ -289,6 +319,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             Route("/v1/new-pools", new_pools),
             Route("/v1/congestion", congestion),
             Route("/v1/track-record", track_record),
+            Route("/v1/telegram/webhook", telegram_webhook, methods=["POST"]),
             Route("/v1/wallet", wallet),
             Route("/v1/chart", chart),
         ],

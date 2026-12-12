@@ -148,6 +148,15 @@ def summarize(
         },
         "tiers": tiers,
         "recent": recent,
+        "latest": [
+            {"token": o["token"], "symbol": o.get("symbol"), "tier": o["tier"], "score": o["score"], "detected_at": o["detected_at"],
+             "liquidity_usd": o.get("liquidity_usd"), "checked": o["token"] in by_token}
+            for o in sorted(observations, key=lambda o: o["detected_at"], reverse=True)[:8]
+        ],
+        "first_follow_up_at": (
+            (datetime.fromisoformat(min(o["detected_at"] for o in observations)) + timedelta(hours=FOLLOW_UP_HOURS)).isoformat()
+            if observations else None
+        ),
         "alerts": {
             "count": len(alerts or []),
             "rule": f"liquidity down {abs(ALERT_DROP_PCT):.0f}% or more since detection, checked hourly for {FOLLOW_UP_HOURS}h",

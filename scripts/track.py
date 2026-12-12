@@ -19,6 +19,7 @@ from rugscout.config import load_settings  # noqa: E402
 from rugscout.service import RugScout  # noqa: E402
 from rugscout.telegram import format_alert, send_message  # noqa: E402
 from rugscout.track import run_track  # noqa: E402
+from rugscout.watch import check_watches  # noqa: E402
 
 
 async def main(directory: Path, new_limit: int) -> int:
@@ -33,7 +34,13 @@ async def main(directory: Path, new_limit: int) -> int:
         async def alert(item):  # "rug in progress" goes straight to the Telegram channel
             await send_message(settings.telegram_bot_token, settings.telegram_chat_id, format_alert(item))
 
-    summary = await run_track(RugScout(settings), directory, new_limit=new_limit, source_url=source, alert=alert)
+    scout = RugScout(settings)
+    summary = await run_track(scout, directory, new_limit=new_limit, source_url=source, alert=alert)
+    if settings.telegram_bot_token and scout.kv.shared:  # personal watches need Upstash: the bot writes them there
+        async def send(chat_id, text):
+            await send_message(settings.telegram_bot_token, chat_id, text)
+
+        summary["last_run"]["watches"] = await check_watches(scout, scout.kv, send)
     print(json.dumps({"last_run": summary["last_run"], "observed": summary["observed"], "followed_up": summary["followed_up"]}))
     return 0
 

@@ -45,6 +45,9 @@ def summarize_fees(result: Any, low_max: int, high_min: int, scope: Optional[str
         "p50_microlamports_per_cu": p50,
         "p75_microlamports_per_cu": p75,
         "slots_sampled": len(fees),
+        # What a typical swap (~200k compute units) pays at the p75 price, plus the 5,000-lamport base fee.
+        "swap_priority_fee_sol": round(p75 * 200_000 / 1_000_000 / 1e9, 9),
+        "base_fee_sol": 0.000005,
         "advice": advice,
         "scope": scope or "global",
         "source": SOURCE,

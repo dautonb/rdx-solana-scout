@@ -98,7 +98,9 @@
   ul.flags li.hdr span { font: inherit; color: inherit; }
   a { color: #9cc9ff; text-decoration: none; } a:hover { text-decoration: underline; }
   .meta { display: grid; gap: 8px; margin-top: 18px; font-size: 14px; }
-  .meta div span:first-child { color: var(--muted); display: inline-block; min-width: 120px; }
+  .meta div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+  .meta div span:first-child { color: var(--muted); }
+  @media (max-width: 560px) { .meta div { grid-template-columns: 1fr; gap: 2px; } }
   .pay { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
   .pay p { margin: 0 0 10px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -122,6 +124,10 @@
   .rug { color: var(--high); font-weight: 600; } .alive { color: var(--muted); }
   .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
   footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  a.tg { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 999px; background: #1d3347; color: #cfe6ff; font-size: 13.5px; font-weight: 600; }
+  a.tg:hover { text-decoration: none; filter: brightness(1.15); }
+  a.tg[hidden] { display: none; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
   @media (max-width: 560px) { form { flex-direction: column; } .teaser { flex-direction: column; align-items: stretch; } .head { align-items: flex-start; } ul.flags li { grid-template-columns: 18px 1fr 64px 60px; } ul.flags li .src { display: none; } }
 </style>
 </head>
@@ -172,6 +178,7 @@
         <span class="tier" id="tier"></span>
         <div class="mono" id="address"></div>
         <div class="mono" id="coverage"></div>
+        <a class="tg" id="tgBtn" hidden target="_blank" rel="noopener">🔔 Alert me on Telegram</a>
       </div>
     </div>
     <div class="holders" id="holders" hidden>
@@ -187,7 +194,7 @@
     <pre class="memo" id="memo"></pre>
     <div class="meta">
       <div><span>Top pool</span><span id="pool">–</span></div>
-      <div><span>Network now</span><span id="congestion">–</span></div>
+      <div><span>Solana network now</span><span id="congestion">–</span></div>
       <div><span>Access</span><span id="access">–</span></div>
     </div>
     <div class="teaser" id="teaser" hidden>
@@ -231,7 +238,13 @@
       <thead><tr><th>Called</th><th>Scored</th><th>Checked 24h later</th><th>Rugged</th><th>Median liquidity change</th></tr></thead>
       <tbody id="trackTiers"></tbody>
     </table>
-    <table style="margin-top:14px">
+    <h3 style="margin:16px 0 6px;font-size:15px">Latest calls</h3>
+    <table>
+      <thead><tr><th>Token</th><th>Called</th><th style="text-align:right">Liquidity then</th><th>When (UTC)</th><th>24h check</th></tr></thead>
+      <tbody id="trackLatest"></tbody>
+    </table>
+    <h3 style="margin:16px 0 6px;font-size:15px">Checked 24h later</h3>
+    <table>
       <thead><tr><th>Recent call</th><th>Score</th><th>Liquidity after 24h</th><th>Price after 24h</th><th></th></tr></thead>
       <tbody id="trackRecent"></tbody>
     </table>
@@ -244,6 +257,7 @@
   </section>
 
   <footer>
+    <div class="links" id="footLinks"><a href="https://rdxdata.xyz/" rel="noopener" target="_blank">RDX Data Network ↗</a></div>
     Data provided by <a href="https://www.coingecko.com/en/api" rel="noopener" target="_blank">CoinGecko</a> (onchain / GeckoTerminal) and Solana RPC.
     Built during the Long Tail hackathon, December 2026. Not financial advice.
   </footer>
@@ -252,9 +266,18 @@
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const TIER = { high: "HIGH RISK", caution: "CAUTION", low: "LOW RISK", unverified: "UNVERIFIED" };
-const SAFE_LINK = /^https:\/\/(www\.)?(geckoterminal\.com|coingecko\.com|solscan\.io|github\.com)\//;
+const SAFE_LINK = /^https:\/\/(www\.)?(geckoterminal\.com|coingecko\.com|solscan\.io|github\.com|rdxdata\.xyz|t\.me)\//;
 const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 let health = null;
+let telegramBot = null;
+
+function showAlertLink(token) {
+  const a = $("tgBtn");
+  if (!telegramBot || !/^[A-Za-z0-9_]{5,32}$/.test(telegramBot)) { a.hidden = true; return; }
+  a.href = `https://t.me/${telegramBot}?start=watch_${token}`;
+  a.title = "Telegram messages you if liquidity is pulled (50%+) or the creator dumps, for 7 days";
+  a.hidden = false;
+}
 let current = null;  // last scanned token
 
 function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -299,6 +322,7 @@ function render(r) {
     list.append(li);
   }
   $("memo").textContent = r.memo;
+  showAlertLink(r.token);
   renderHolders(r.holders);
   $("chart").hidden = true;
   if (r.top_pool?.address) loadChart(r.top_pool.address, r.token);
@@ -311,8 +335,11 @@ function render(r) {
 
   const c = r.congestion;
   const p75 = c?.p75_microlamports_per_cu;
+  const sol = (v) => v >= 0.001 ? v.toFixed(4) : v.toPrecision(2);
   $("congestion").textContent = !c ? "not requested"
-    : [c.level[0].toUpperCase() + c.level.slice(1), p75 != null ? `p75 priority fee ${p75.toLocaleString("en-US")} µ-lamports/CU` : null, c.advice].filter(Boolean).join(" · ");
+    : [`${c.level[0].toUpperCase() + c.level.slice(1)} congestion`,
+       c.swap_priority_fee_sol != null ? `≈ ${sol(c.swap_priority_fee_sol)} SOL priority fee for a swap (p75, ${p75.toLocaleString("en-US")} µ-lamports/CU) + ${c.base_fee_sol} SOL base fee` : null,
+       c.advice, c.scope && c.scope !== "global" ? "fees on this pool" : null, "Solana RPC, live"].filter(Boolean).join(" · ");
 
   const access = $("access"); access.replaceChildren();
   if (r.access?.mode === "paid" && r.access.payment) {
@@ -619,19 +646,31 @@ async function loadTrack() {
     const { status, body: t } = await api("/v1/track-record");
     if (status !== 200 || !t.available) return;
     const since = t.since ? new Date(t.since).toUTCString().slice(5, 22) + " UTC" : "–";
-    $("trackSub").textContent = `Every hour Rug-Scout scores the newest Solana tokens, then checks each one again ${t.definition.follow_up_hours}h later. Since ${since}: ${t.observed} tokens scored, ${t.followed_up} checked.`;
+    const firstCheck = t.first_follow_up_at ? new Date(t.first_follow_up_at).toISOString().slice(5, 16).replace("T", " ") + " UTC" : "–";
+    $("trackSub").textContent = `Every hour Rug-Scout scores the newest Solana tokens, then checks each one again ${t.definition.follow_up_hours}h later. Since ${since}: ${t.observed} tokens scored, ${t.followed_up} checked.`
+      + (t.followed_up ? "" : ` Collecting: the first 24h checks land from ${firstCheck}. Nothing here is sample data.`);
+    const latest = $("trackLatest"); latest.replaceChildren();
+    for (const o of t.latest || []) {
+      const tr = el("tr");
+      const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${o.token}`, o.symbol ? "$" + o.symbol : o.token.slice(0, 6) + "…"));
+      const tierCell = el("td"); tierCell.append(el("span", `${o.score} · ${TIER[o.tier]}`, "tier t-" + o.tier));
+      tr.append(name, tierCell, numCell(o.liquidity_usd == null ? "–" : usd(o.liquidity_usd)),
+        el("td", new Date(o.detected_at).toISOString().slice(5, 16).replace("T", " "), "mono"), el("td", o.checked ? "done" : "pending", o.checked ? "" : "alive"));
+      latest.append(tr);
+    }
     const tiers = $("trackTiers"); tiers.replaceChildren();
     for (const name of ["high", "caution", "low", "unverified"]) {
       const row = t.tiers[name]; if (!row || !row.observed) continue;
       const tr = el("tr");
       const rate = el("td");
-      if (row.rugged_pct == null) rate.textContent = "–";
+      if (row.rugged_pct == null) rate.textContent = "pending 24h check";
       else { const bar = el("span", null, "bar"); bar.style.width = Math.max(2, row.rugged_pct) * 0.8 + "px"; rate.append(bar, document.createTextNode(`${row.rugged}/${row.followed_up} (${row.rugged_pct}%)` + (row.enough_data ? "" : " · small sample"))); }
       const label = el("td"); label.append(el("span", TIER[name], "tier t-" + name));
-      tr.append(label, el("td", row.observed), el("td", row.followed_up), rate, el("td", pct(row.median_liquidity_change_pct)));
+      tr.append(label, el("td", row.observed), el("td", row.followed_up), rate, el("td", row.median_liquidity_change_pct == null ? "pending" : pct(row.median_liquidity_change_pct)));
       tiers.append(tr);
     }
     const recent = $("trackRecent"); recent.replaceChildren();
+    if (!(t.recent || []).length) { const tr = el("tr"); tr.append(el("td", `No 24h checks yet. First ones from ${firstCheck}.`)); recent.append(tr); }
     for (const r of t.recent || []) {
       const tr = el("tr");
       const name = el("td"); name.append(link(`https://www.geckoterminal.com/solana/tokens/${r.token}`, r.symbol ? "$" + r.symbol : r.token.slice(0, 6) + "…"));
@@ -663,6 +702,13 @@ api("/health").then(({ body }) => {
   const price = body.payments?.price_usdc || "0.02";
   document.querySelectorAll(".price-text").forEach((n) => { n.textContent = price; });
   $("deepBtn").textContent = `🔓 Deep scan · ${price} USDC`;
+  if (body.repo_url) {
+    const links = $("footLinks");
+    links.prepend(link(body.repo_url, "GitHub source ↗"));
+    links.append(link(body.repo_url + "#for-ai-agents-mcp-server-with-pay-per-call", "MCP server for AI agents ↗"));
+  }
+  if (body.telegram_bot) telegramBot = body.telegram_bot;
+  if (current) showAlertLink(current);
 }).catch(() => {});
 const fromUrl = new URLSearchParams(location.search).get("token");
 if (fromUrl) { $("token").value = fromUrl; scan(fromUrl); }

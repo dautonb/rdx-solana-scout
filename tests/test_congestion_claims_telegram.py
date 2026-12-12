@@ -101,3 +101,8 @@ def test_send_message_raises_when_telegram_refuses():
 
     with pytest.raises(UpstreamError):
         asyncio.run(send_message("123:abc", "42", "hi", post_json=refuse))
+
+
+def test_priority_fee_in_sol_for_a_swap():
+    summary = summarize_fees(fees(100_000, 100_000, 100_000, 100_000), 5_000, 100_000)
+    assert summary["swap_priority_fee_sol"] == 0.00002 and summary["base_fee_sol"] == 0.000005

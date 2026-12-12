@@ -12,6 +12,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .claims import ClaimStore
+from .store import KV
 from .coingecko import CoinGeckoClient, TokenFacts, is_valid_address
 from .config import Settings
 from .congestion import fetch_congestion
@@ -61,6 +62,7 @@ class RugScout:
         self._post = post_json
         self._get_json = get_json
         self.claims = claims or ClaimStore(settings.redis_rest_url, settings.redis_rest_token, post_json=post_json)
+        self.kv = KV(settings.redis_rest_url, settings.redis_rest_token, post_json=post_json)
         self._clock = clock
         self._cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 

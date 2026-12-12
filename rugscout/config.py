@@ -64,6 +64,9 @@ class Settings:
     congestion_low_max: int
     congestion_high_min: int
     track_record_url: str = ""
+    repo_url: str = ""
+    telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
 
     @property
     def price_usdc(self) -> str:
@@ -101,7 +104,18 @@ def load_settings() -> Settings:
         congestion_low_max=_int("CONGESTION_LOW_MAX", 5_000),
         congestion_high_min=_int("CONGESTION_HIGH_MIN", 100_000),
         track_record_url=_track_record_url(),
+        repo_url=_repo_url(),
+        telegram_bot_username=_env("TELEGRAM_BOT_USERNAME").lstrip("@"),
+        telegram_webhook_secret=_env("TELEGRAM_WEBHOOK_SECRET"),
     )
+
+
+def _repo_url() -> str:
+    explicit = _env("REPO_URL")
+    if explicit.startswith("https://github.com/"):
+        return explicit.rstrip("/")
+    owner, repo = _env("VERCEL_GIT_REPO_OWNER"), _env("VERCEL_GIT_REPO_SLUG")
+    return f"https://github.com/{owner}/{repo}" if owner and repo else ""
 
 
 def _track_record_url() -> str:

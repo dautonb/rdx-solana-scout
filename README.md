@@ -53,7 +53,7 @@ A score is only worth something if it predicts what happens next. Every hour, `.
 
 The files are append-only and every hourly commit is in the branch history, so anyone can audit the numbers. The web page shows the summary (`GET /v1/track-record`) with the sample size next to every rate; tiers with fewer than 10 follow-ups are marked as a small sample. On Vercel the summary URL is derived from the repository automatically; elsewhere set `TRACK_RECORD_URL`.
 
-Setup: add the `COINGECKO_API_KEY` repository secret, then run *Rug-Scout track record* once from the Actions tab. The `track-record` branch is created on the first run; `vercel.json` stops Vercel from deploying it.
+Setup: add the `COINGECKO_API_KEY` repository secret, then run *Rug-Scout track record* once from the Actions tab (its `new_tokens` input scores up to 25 tokens in one run). Until the first 24-hour checks come in, the page says the data is still being collected; it never shows sample numbers. The `track-record` branch is created on the first run; `vercel.json` stops Vercel from deploying it.
 
 ## Live rug watch
 
@@ -64,6 +64,24 @@ Inside the same hourly run, every token scored in the last 24 hours (with at lea
 - shows it on the page under *Rug-in-progress alerts*.
 
 Each token is alerted once. Scans also read the top pool's recent trades: a creator wallet dumping into the pool is a scored risk (see *Scoring*).
+
+## Telegram: personal rug alerts
+
+Every scan result has **🔔 Alert me on Telegram**. It opens the Rug-Scout bot with the token pre-filled; from then on, for 7 days, the bot messages that user when:
+
+- the token's liquidity falls **50% or more** since they started watching (the watch then ends), or
+- the **creator wallet sells $1,000+** into the top pool after they started watching.
+
+The bot also answers `/scan <mint>` (free scan), `/watch <mint>`, `/unwatch <mint>` and `/list` (up to 10 watches per user). Watches are stored in Upstash Redis and checked by the hourly run, alongside the public *Rug in progress* channel alerts.
+
+Setup (once): create a bot with @BotFather, then
+
+```bash
+TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=<any long random string> \
+  python scripts/telegram_setup.py https://<your-app>.vercel.app
+```
+
+and set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` on Vercel and as repository secrets. The webhook rejects calls without the secret header Telegram sends.
 
 ## For AI agents: MCP server with pay-per-call
 
@@ -142,7 +160,7 @@ Scans are cached for 5 minutes per instance to spare the rate limit.
 
 - **Paid scans in SPL-USDC, verified on-chain.** The server reads the transaction with `getTransaction` and accepts it only if it succeeded, is at most 15 minutes old, raised the receiver's USDC balance by at least the price (`postTokenBalances − preTokenBalances`, mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), and carries the memo `rugscout:<token>`. The memo binds a payment to one token, so a payment for token A cannot unlock token B.
 - **One payment, one scan.** The signature is claimed with `SET NX` in Upstash Redis (in memory without it). If the scan then fails on our side, the claim is released and the same payment can be retried.
-- **Priority-fee context.** Each scan includes the current fee level for the token's deepest pool from `getRecentPrioritizationFees` (p50/p75 in micro-lamports per compute unit), with plain advice on whether to raise the priority fee before swapping.
+- **Priority-fee context.** Each scan includes the current fee level for the token's deepest pool from `getRecentPrioritizationFees` (p50/p75 in micro-lamports per compute unit), what a ~200k-compute-unit swap would pay at p75 in SOL, the 5,000-lamport base fee, and plain advice on whether to raise the priority fee before swapping.
 - **Wallet holdings.** A connected wallet's token accounts are read with `getTokenAccountsByOwner` for the SPL Token and Token-2022 programs, so users can scan what they hold.
 - **Wallet checkout on the page.** The page builds one transaction: create the receiver's USDC account if needed (idempotent), `transferChecked` the price, add the memo. The recent blockhash comes from the server, so a keyed RPC URL never reaches the browser.
 
@@ -196,6 +214,9 @@ Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to 
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | – | brief |
 | `BRIEF_MAX_POOLS` | `8` | |
 | `TRACK_RECORD_URL` | derived on Vercel | `summary.json` on the `track-record` branch |
+| `REPO_URL` | derived on Vercel | GitHub link in the page footer |
+| `TELEGRAM_BOT_USERNAME` | – | shows **Alert me on Telegram** on scan results |
+| `TELEGRAM_WEBHOOK_SECRET` | – | required for the bot webhook (`/v1/telegram/webhook`) |
 
 ## Security notes
 

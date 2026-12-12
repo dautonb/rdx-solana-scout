@@ -144,3 +144,10 @@ def test_alert_message():
     text = format_alert({"token": RUG, "symbol": "RUG", "tier": "high", "score": 85, "hours_after": 3.0,
                          "liquidity_before": 10_000.0, "liquidity_now": 3_000.0, "liquidity_change_pct": -70.0})
     assert text.startswith("🚨 Rug in progress: $RUG") and "-70% ($10,000 → $3,000) in 3h" in text and "85/100 (HIGH risk)" in text
+
+
+def test_summary_shows_latest_calls_before_any_follow_up():
+    s = summarize([obs("A" * 44, hours_ago=2), obs("B" * 44, hours_ago=1)], [], T0)
+    assert [o["token"] for o in s["latest"]] == ["B" * 44, "A" * 44] and s["latest"][0]["checked"] is False
+    assert s["first_follow_up_at"] == (T0 - timedelta(hours=2) + timedelta(hours=24)).isoformat()
+    assert s["tiers"]["high"]["rugged_pct"] is None  # shown as "pending", never invented
