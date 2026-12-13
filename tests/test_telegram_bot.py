@@ -147,3 +147,17 @@ def post_call(app, body, headers):
     asyncio.run(app(scope, receive, send))
     start = next(m for m in sent if m["type"] == "http.response.start")
     return start["status"], b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+
+
+def test_watch_wallet_subscribes_largest_priced_holdings():
+    from helpers import PAYER, USDC
+    from test_wallet import multi, rpc_accounts
+    scout, fake, sent, reply = setup()
+    fake.rpc["getTokenAccountsByOwner"] = rpc_accounts
+    fake.routes[f"/tokens/multi/{RUG},{CLEAN}"] = multi(None)
+    fake.routes[f"/tokens/{CLEAN}/info"] = token_info(CLEAN, symbol="CLN")
+    fake.routes[f"/tokens/{CLEAN}/pools"] = pools(pool(RUG_POOL, CLEAN, reserve=50_000, vol=10, created=None))
+    assert run(scout, sent, reply, f"/start wallet_{PAYER}") == "/watchwallet"
+    text = sent[-1][1]
+    assert "Watching 2 token(s) from wallet" in text and "$CLN" in text and "$RUG" in text
+    assert {w["mint"] for w in asyncio.run(watches(scout.kv, "42"))} == {RUG, CLEAN}

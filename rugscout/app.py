@@ -36,8 +36,8 @@ log = logging.getLogger("rugscout")
 STATIC = Path(__file__).parent / "static"
 NEW_POOLS_SUBJECT = "new-pools"
 CSP = (
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; connect-src 'self' https://esm.sh; frame-ancestors 'none'; base-uri 'none'"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://esm.sh; frame-ancestors 'none'; base-uri 'none'"
 )
 
 

@@ -72,7 +72,7 @@ Every scan result has **🔔 Alert me on Telegram**. It opens the Rug-Scout bot 
 - the token's liquidity falls **50% or more** since they started watching (the watch then ends), or
 - the **creator wallet sells $1,000+** into the top pool after they started watching.
 
-The bot also answers `/scan <mint>` (free scan), `/watch <mint>`, `/unwatch <mint>` and `/list` (up to 10 watches per user). Watches are stored in Upstash Redis and checked by the hourly run, alongside the public *Rug in progress* channel alerts.
+The header's **Telegram alerts** button opens the bot; with a wallet connected it offers **Watch every token in my wallet**, which watches the wallet's largest priced holdings in one tap. The bot also answers `/scan <mint>` (free scan), `/watch <mint>`, `/watchwallet <wallet>`, `/unwatch <mint>` and `/list` (up to 10 watches per user). Watches are stored in Upstash Redis and checked by the hourly run, alongside the public *Rug in progress* channel alerts.
 
 Setup (once): create a bot with @BotFather, then
 
