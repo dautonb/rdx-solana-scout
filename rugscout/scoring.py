@@ -83,7 +83,7 @@ class ScanResult:
         data["risk"] = {"score": data.pop("score"), "points": data.pop("points"), "tier": data.pop("tier")}
         data["coverage"] = {"known": data.pop("known_checks"), "total": data.pop("total_checks")}
         data.update(data.pop("extra"))
-        data["attribution"] = "Data provided by CoinGecko (https://www.coingecko.com/en/api)"
+        data["attribution"] = "Powered by CoinGecko API (https://www.coingecko.com/en/api)"
         return data
 
 
@@ -144,7 +144,7 @@ def score_token(
             flags.append(_flag("honeypot", f"Sell test failed: {len(buys)} buys and no sells in the top pool's recent trades (possible honeypot)",
                                "risk", f"{len(buys)} buys / 0 sells", p_url))
         else:
-            flags.append(_flag("honeypot", f"Sell test: too few recent trades to tell ({len(buys)} buys, {len(sellers)} sellers)", "unknown", "too few trades", p_url))
+            flags.append(_flag("honeypot", f"Sell test: too few recent trades to tell ({len(buys)} buy(s), {len(sellers)} seller(s))", "unknown", "too few trades", p_url))
     else:
         flags.append(_flag("honeypot", "Sell test (no recent trades available)", "unknown", "no data", t_url))
 
@@ -313,5 +313,5 @@ def build_memo(result: ScanResult) -> str:
         parts.append("Checked OK: " + "; ".join(fine) + ".")
     if missing:
         parts.append("No data: " + "; ".join(missing) + ".")
-    parts.append("Source: CoinGecko onchain data; every figure links to its GeckoTerminal page.")
+    parts.append("Source: GeckoTerminal (CoinGecko API); every figure links to its page there.")
     return " ".join(parts)

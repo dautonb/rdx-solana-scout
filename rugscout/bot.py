@@ -33,7 +33,7 @@ def _summary(scan: Dict[str, Any], site_url: str) -> str:
     if risk["tier"] == "unverified":
         lines.append("• Not enough data to call it safe.")
     lines.append(f"{site_url}/?token={scan['token']}")
-    lines.append("Data: CoinGecko onchain. Not financial advice.")
+    lines.append("Powered by CoinGecko API (https://www.coingecko.com/en/api). Not financial advice.")
     return "\n".join(lines)
 
 

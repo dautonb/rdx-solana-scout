@@ -29,7 +29,7 @@ def format_brief(results: List[Dict[str, Any]], source: str, now: datetime) -> s
         risk = result["risk"]
         lines.append(f"{TIER_ICON.get(risk['tier'], '⚪')} ${name}: {risk['score']}/100, {_reason(result)}")
         lines.append(f"    {result['links']['geckoterminal_token']}")
-    footer = ["", "Data: CoinGecko onchain (GeckoTerminal). Not financial advice."]
+    footer = ["", "Powered by CoinGecko API (https://www.coingecko.com/en/api). Not financial advice."]
 
     text = "\n".join(lines + footer)
     if len(text) <= MAX_CHARS:
@@ -53,7 +53,7 @@ def format_alert(alert: Dict[str, Any]) -> str:
         f"Liquidity {alert['liquidity_change_pct']:+.0f}%{money} in {alert['hours_after']:.0f}h.\n"
         f"Rug-Scout scored it {alert['score']}/100 ({tier}) when it appeared.\n"
         f"https://www.geckoterminal.com/solana/tokens/{alert['token']}\n"
-        "Data: CoinGecko onchain. Not financial advice."
+        "Powered by CoinGecko API (https://www.coingecko.com/en/api). Not financial advice."
     )
 
 

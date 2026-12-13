@@ -128,7 +128,7 @@ async def check_watches(scout, kv: KV, send: Send, now: Optional[datetime] = Non
                 change = (liquidity - before) / before * 100
                 if change <= LIQUIDITY_DROP_PCT:
                     await send(chat, f"🚨 {name}: liquidity {change:+.0f}% (${before:,.0f} → ${liquidity:,.0f}) since you started watching {hours:.0f}h ago.\n"
-                                     f"Rug-Scout scored it {sub.get('score')}/100 ({sub.get('tier')}) then.\n{link}\nWatch ended. Data: CoinGecko onchain.")
+                                     f"Rug-Scout scored it {sub.get('score')}/100 ({sub.get('tier')}) then.\n{link}\nWatch ended. Powered by CoinGecko API.")
                     await unsubscribe(kv, chat, mint)
                     stats["alerts"] += 1
                     continue
@@ -146,7 +146,7 @@ async def check_watches(scout, kv: KV, send: Send, now: Optional[datetime] = Non
                 )
                 if sold >= CREATOR_DUMP_USD:
                     await send(chat, f"⚠️ {name}: the creator wallet sold ${sold:,.0f} into the top pool since you started watching.\n"
-                                     f"https://solscan.io/account/{creator}\n{link}\nStill watching for a liquidity pull. Data: CoinGecko onchain.")
+                                     f"https://solscan.io/account/{creator}\n{link}\nStill watching for a liquidity pull. Powered by CoinGecko API.")
                     await kv.hset(_k_sub(chat, mint), {"creator_alerted": now.isoformat()})
                     stats["alerts"] += 1
     return stats

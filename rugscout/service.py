@@ -184,7 +184,7 @@ class RugScout:
         result = {
             "pool": pool, "token": token, "timeframe": timeframe, "aggregate": aggregate,
             "candles": [[int(c[0]), c[4], c[5]] for c in candles],  # [unix seconds, close USD, volume USD]
-            "source": "CoinGecko onchain OHLCV",
+            "source": "GeckoTerminal OHLCV (CoinGecko API)",
         }
         self._cache[key] = (self._clock() + 300, copy.deepcopy(result))
         return result
@@ -215,7 +215,7 @@ class RugScout:
             })
         tokens.sort(key=lambda t: (t["value_usd"] is None, -(t["value_usd"] or 0)))
         result = {"owner": owner, "usdc": usdc, "tokens": tokens, "token_count": len(others), "truncated": len(others) > len(shown),
-                  "attribution": "Balances: Solana RPC. Names and prices: CoinGecko."}
+                  "attribution": "Balances: Solana RPC. Names and prices: Powered by CoinGecko API."}
         self._cache[key] = (self._clock() + 60, copy.deepcopy(result))
         return result
 

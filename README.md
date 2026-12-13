@@ -1,23 +1,97 @@
-# Rug-Scout: a Solana rug-risk agent grounded in CoinGecko onchain data
+# Rug-Scout: check a Solana token before you buy it
 
-Paste a Solana token mint. Rug-Scout pulls the token's security facts, holder spread and pools from the CoinGecko onchain API, scores nine rug signals, and writes a short due-diligence memo in which **every number links to the GeckoTerminal page it came from**. It also scouts the newest Solana pools on its own, posts a twice-daily Telegram brief, and sells single scans for **0.02 USDC paid on Solana**, verified on-chain.
+Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGecko onchain data. Every number links to the GeckoTerminal page it came from. It watches new pools every hour, alerts on Telegram when liquidity is pulled, sells a paid Deep scan for **0.02 USDC on Solana** (or via x402 on Solana or Base), and works as a **remote MCP server** that any AI agent can call.
 
-Built for the long tail: the thousands of fresh Solana tokens with no CEX listing, no audit and no track record, where a buyer has minutes to decide.
+| | |
+|---|---|
+| **Live app** | https://rug-scout.rdxdata.xyz |
+| **Demo video (3 min)** | VIDEO_URL |
+| **MCP endpoint** | `https://rug-scout.rdxdata.xyz/mcp` (see [Remote MCP endpoint](#remote-mcp-endpoint)) |
+| **Telegram bot** | [@rug_scout_bot](https://t.me/rug_scout_bot) |
+| **Track AI Agents** | Long Tail: a CoinGecko API Hackathon on Solana |
 
-> **Built during Long Tail (CoinGecko API × Solana), 1–15 December 2026.** All code in this repository was written from scratch during the hackathon. AI tools assisted (as the rules allow); the team named in the submission owns and maintains it.
+> **Built during Long Tail, 1–15 December 2026.** Everything in this repository was written from scratch during the hackathon, starting 1 December: there is no earlier project. AI tools assisted (as the rules allow); the person named in the submission owns and maintains it.
 
-## Try it as a judge (2 minutes)
+## Screenshots
+
+| | |
+|---|---|
+| ![Home page with the live ticker of the agent's latest calls](docs/screenshots/home.png) | ![A free scan: score, nine checks with source links, holders, price chart](docs/screenshots/scan.png) |
+| Home: the agent's latest calls and rug alerts run along the top | Free scan: every check links to its GeckoTerminal source |
+| ![A paid Deep scan with the on-chain receipt and the creator flagged among sellers](docs/screenshots/deep-scan.png) | ![An AI agent using Rug-Scout through MCP](docs/screenshots/agent.png) |
+| Deep scan, paid in USDC on Solana: who is selling, top holders, every pool | An AI agent calling Rug-Scout's MCP tools |
+
+## What it does
+
+| | |
+|---|---|
+| **Scan** (free) | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, holder distribution, a price chart, the deepest pool, and the current Solana priority-fee level for that pool. |
+| **Deep scan** (0.02 USDC) | `GET /v1/deep-scan?token=<mint>`: the scan plus **who is selling right now** (buy/sell pressure and the top sellers in the top pool's recent trades, creator wallet flagged), the **top 10 holders** (creator flagged) and **every pool** with its liquidity, volume and age. |
+| **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
+| **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
+| **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
+| **Pay** | Without Judge Mode, a Deep scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the page's **Deep scan** button does it with the connected wallet), then retries with the transaction signature. Judge Mode never makes Deep scan free. |
+
+## How CoinGecko API is used
+
+CoinGecko's onchain (GeckoTerminal) API is the source of every risk signal. Rug-Scout reads a token's security facts, holders, pools, trades and candles, scores them, and links each figure back to its page. The page shows CoinGecko attribution next to each data set, as the attribution guide asks.
+
+All under `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` header (a Demo key works with `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3`).
+
+| Endpoint | Used for | Plan |
+|---|---|---|
+| `/onchain/networks/solana/tokens/{address}/info` | mint/freeze authority, honeypot, holders, creator holding, verification, categories | Demo+ |
+| `/onchain/networks/solana/tokens/{address}/pools` | liquidity, volume, traders, pool age, top pool (first 20 pools) | Demo+ |
+| `/onchain/networks/solana/tokens/{address}/top_holders` | top-holder list shown with a scan (not scored) | Analyst+ |
+| `/onchain/pools/megafilter` | newest Solana pools for the scout | Analyst+ |
+| `/onchain/networks/solana/new_pools` | fallback for the scout | Demo+ |
+| `/onchain/networks/solana/pools/{pool}/trades` | the sell test (honeypot), creator-wallet sales, Deep scan sell pressure and top sellers | Demo+ |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | price and volume chart (7 days of 4h candles, or 24h of 15m candles for young pools) | Demo+ |
+| `/onchain/networks/solana/tokens/multi/{addresses}` | names and USD prices of a connected wallet's tokens | Demo+ |
+
+Scans are cached for 5 minutes per instance to spare the rate limit.
+
+## How Solana is used
+
+Solana is where the tokens live and where Rug-Scout gets paid.
+
+- **Paid scans in SPL-USDC, verified on-chain.** The server reads the transaction with `getTransaction` and accepts it only if it succeeded, is at most 15 minutes old, raised the receiver's USDC balance by at least the price (`postTokenBalances − preTokenBalances`, mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), and carries the memo `rugscout:<token>`. The memo binds a payment to one token, so a payment for token A cannot unlock token B.
+- **One payment, one scan.** The signature is claimed with `SET NX` in Upstash Redis (in memory without it). If the scan then fails on our side, the claim is released and the same payment can be retried.
+- **Priority-fee context.** Each scan includes the current fee level for the token's deepest pool from `getRecentPrioritizationFees` (p50/p75 in micro-lamports per compute unit), what a ~200k-compute-unit swap would pay at p75 in SOL, the 5,000-lamport base fee, and plain advice on whether to raise the priority fee before swapping.
+- **Wallet holdings.** A connected wallet's token accounts are read with `getTokenAccountsByOwner` for the SPL Token and Token-2022 programs, so users can scan what they hold.
+- **Wallet checkout on the page.** The page builds one transaction: create the receiver's USDC account if needed (idempotent), `transferChecked` the price, add the memo. The recent blockhash comes from the server, so a keyed RPC URL never reaches the browser.
+
+- **x402 on Solana.** Agents can pay for a Deep scan with an x402 v2 payment in USDC on Solana (or Base), settled by the Coinbase CDP facilitator; see [x402](#x402-any-agent-can-pay-on-solana-or-base).
+- **Agent wallet.** The local MCP server signs its own USDC `transferChecked` + memo transaction (pure Python Ed25519, no SDK) and pays within a budget.
+
+### Paying from any client
+
+```text
+GET /v1/deep-scan?token=<mint>
+→ 402 {"error":"payment_required","payment":{"mint":"EPjF…","amount_atomic":"20000","receiver":"<wallet>","memo":"rugscout:<mint>", …}}
+
+Send amount_atomic USDC (6 decimals) to receiver, with the memo, from any Solana wallet.
+
+GET /v1/deep-scan?token=<mint>   with header   X-Payment-Signature: <transaction signature>
+→ 200 {… "access":{"mode":"paid","payment":{"verified":true,"explorer":"https://solscan.io/tx/…"}}}
+```
+
+While the transaction is not visible yet, the API answers `402` with `"retryable": true`: retry every couple of seconds.
+
+## Run it yourself (setup)
 
 **Scan** is free for everyone, no wallet needed. **Deep scan** always costs 0.02 USDC on Solana (Judge Mode does not unlock it); to try it, connect a wallet holding a little USDC, or ask us for a judge token (see `JUDGE_TOKEN`).
 
 ```bash
-git clone <this repo> && cd rug-scout
+git clone https://github.com/dautonb/rdx-solana-scout && cd rdx-solana-scout
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # put your CoinGecko key in COINGECKO_API_KEY
-set -a && . ./.env && set +a
+set -a && . ./.env && set +a          # Windows PowerShell: $env:COINGECKO_API_KEY="..."
 uvicorn api.index:app --port 8000
 ```
+
+Everything else is optional and listed in `.env.example`: payments (`RECEIVER_WALLET`, CDP keys for x402), Upstash Redis, Telegram. Without them the free scan, chart and MCP `scan_token` still work.
 
 Open http://localhost:8000, then:
 
@@ -30,17 +104,6 @@ Or from the terminal:
 ```bash
 curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
 ```
-
-## What it does
-
-| | |
-|---|---|
-| **Scan** (free) | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, holder distribution, a price chart, the deepest pool, and the current Solana priority-fee level for that pool. |
-| **Deep scan** (0.02 USDC) | `GET /v1/deep-scan?token=<mint>`: the scan plus **who is selling right now** (buy/sell pressure and the top sellers in the top pool's recent trades, creator wallet flagged), the **top 10 holders** (creator flagged) and **every pool** with its liquidity, volume and age. |
-| **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
-| **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
-| **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
-| **Pay** | Without Judge Mode, a Deep scan costs 0.02 USDC on Solana: the API answers `402` with payment instructions, the buyer pays (the page's **Deep scan** button does it with the connected wallet), then retries with the transaction signature. Judge Mode never makes Deep scan free. |
 
 ## Track record: does the score predict rugs?
 
@@ -182,45 +245,6 @@ Tiers: **0–30 low**, **31–60 caution**, **61+ high**. Thresholds are heurist
 - **Issuer-controlled assets are context, not rug risk.** When CoinGecko marks a token as verified *and* lists it in a stablecoin or tokenized-asset category, live mint and freeze authority are shown as `info` with 0 points (USDC, tokenized stocks and treasuries keep these by design).
 - The memo is generated from the flags, not written by a language model, so it cannot state anything the data does not.
 
-## CoinGecko endpoints used
-
-All under `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` header (a Demo key works with `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3`).
-
-| Endpoint | Used for | Plan |
-|---|---|---|
-| `/onchain/networks/solana/tokens/{address}/info` | mint/freeze authority, honeypot, holders, creator holding, verification, categories | Demo+ |
-| `/onchain/networks/solana/tokens/{address}/pools` | liquidity, volume, traders, pool age, top pool (first 20 pools) | Demo+ |
-| `/onchain/networks/solana/tokens/{address}/top_holders` | top-holder list shown with a scan (not scored) | Analyst+ |
-| `/onchain/pools/megafilter` | newest Solana pools for the scout | Analyst+ |
-| `/onchain/networks/solana/new_pools` | fallback for the scout | Demo+ |
-| `/onchain/networks/solana/pools/{pool}/trades` | creator-wallet sales in the top pool | Demo+ |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | price and volume chart (7 days of 4h candles, or 24h of 15m candles for young pools) | Demo+ |
-| `/onchain/networks/solana/tokens/multi/{addresses}` | names and USD prices of a connected wallet's tokens | Demo+ |
-
-Scans are cached for 5 minutes per instance to spare the rate limit.
-
-## Solana integration
-
-- **Paid scans in SPL-USDC, verified on-chain.** The server reads the transaction with `getTransaction` and accepts it only if it succeeded, is at most 15 minutes old, raised the receiver's USDC balance by at least the price (`postTokenBalances − preTokenBalances`, mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), and carries the memo `rugscout:<token>`. The memo binds a payment to one token, so a payment for token A cannot unlock token B.
-- **One payment, one scan.** The signature is claimed with `SET NX` in Upstash Redis (in memory without it). If the scan then fails on our side, the claim is released and the same payment can be retried.
-- **Priority-fee context.** Each scan includes the current fee level for the token's deepest pool from `getRecentPrioritizationFees` (p50/p75 in micro-lamports per compute unit), what a ~200k-compute-unit swap would pay at p75 in SOL, the 5,000-lamport base fee, and plain advice on whether to raise the priority fee before swapping.
-- **Wallet holdings.** A connected wallet's token accounts are read with `getTokenAccountsByOwner` for the SPL Token and Token-2022 programs, so users can scan what they hold.
-- **Wallet checkout on the page.** The page builds one transaction: create the receiver's USDC account if needed (idempotent), `transferChecked` the price, add the memo. The recent blockhash comes from the server, so a keyed RPC URL never reaches the browser.
-
-### Paying from any client
-
-```text
-GET /v1/deep-scan?token=<mint>
-→ 402 {"error":"payment_required","payment":{"mint":"EPjF…","amount_atomic":"20000","receiver":"<wallet>","memo":"rugscout:<mint>", …}}
-
-Send amount_atomic USDC (6 decimals) to receiver, with the memo, from any Solana wallet.
-
-GET /v1/deep-scan?token=<mint>   with header   X-Payment-Signature: <transaction signature>
-→ 200 {… "access":{"mode":"paid","payment":{"verified":true,"explorer":"https://solscan.io/tx/…"}}}
-```
-
-While the transaction is not visible yet, the API answers `402` with `"retryable": true`: retry every couple of seconds.
-
 ## API
 
 | Route | Access | Notes |
@@ -302,4 +326,6 @@ rugscout/static/        the web page
 
 ## Attribution
 
-Data provided by [CoinGecko](https://www.coingecko.com/en/api). Rug-Scout is a risk screen, not financial advice: a low score means none of these checks found a problem in the data available, not that a token is safe.
+Token, pool, trade, holder and candle data come from the CoinGecko onchain API (GeckoTerminal). Following the [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide), the page shows a linked "On-chain data provided by GeckoTerminal" or "Powered by CoinGecko API" next to each data set (scan result, holder bar, price chart, Deep scan, wallet, track record, ticker), the API responses carry an `attribution` field, and Telegram messages end with "Powered by CoinGecko API". Priority fees, balances and payments come from Solana RPC and are labelled as such. Rug-Scout is not affiliated with or endorsed by CoinGecko.
+
+Rug-Scout is a risk screen, not financial advice: a low score means none of these checks found a problem in the data available, not that a token is safe.
