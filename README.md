@@ -106,7 +106,27 @@ Setup: create a CDP **Secret API Key** (Ed25519) at portal.cdp.coinbase.com and 
 
 Check what is offered: `curl -si "https://<app>/v1/deep-scan?token=<mint>" | grep -i payment-required | cut -d' ' -f2 | base64 -d`.
 
-## For AI agents: MCP server with pay-per-call
+## Remote MCP endpoint
+
+Any MCP client can use Rug-Scout by URL, nothing to install:
+
+```bash
+claude mcp add --transport http rug-scout https://<your-app>.vercel.app/mcp
+```
+
+It is a stateless Streamable HTTP endpoint (`POST /mcp`, JSON responses), so it runs on serverless hosting. Tools:
+
+| Tool | |
+|---|---|
+| `scan_token(token)` | free scan: score, tier, each risk with its CoinGecko source link |
+| `deep_scan_token(token, payment?)` | without `payment`: the x402 options (USDC on Solana or Base) and the Solana memo option. With `payment` = a base64 x402 `PAYMENT-SIGNATURE` value or a Solana transaction signature: the Deep scan |
+| `scout_new_pools(limit?)` | newest Solana pools, riskiest first (free in Judge Mode) |
+| `track_record()` | how past calls turned out, and live rug alerts |
+| `solana_priority_fee(pool?)` | current priority-fee level and what a swap would pay in SOL |
+
+The server holds no wallet: the calling agent pays with its own x402 client. The endpoint was tested with the official MCP Python SDK client (initialize, tools/list, tools/call).
+
+## For AI agents: local MCP server that pays for you
 
 `python -m rugscout.mcp_server` exposes Rug-Scout to Claude and any MCP client:
 
@@ -138,7 +158,7 @@ Each check adds points only when CoinGecko data shows the risk. The score is the
 
 | Check | Risk when | Points | CoinGecko source |
 |---|---|---:|---|
-| Honeypot | `is_honeypot` is true | 40 | token info |
+| Honeypot / sell test | CoinGecko flags `is_honeypot`, or, when it says `unknown` (usual on Solana), the top pool's recent trades show 8+ buys and no sells | 40 | token info; pool trades |
 | Mint authority | still enabled | 35 | token info |
 | Freeze authority | still enabled | 25 | token info |
 | Creator wallet | still holds over 10% of supply | 25 | token info `developer_holding_percentage` |
@@ -151,7 +171,7 @@ Each check adds points only when CoinGecko data shows the risk. The score is the
 
 Context, never scored: when all pools together traded under $1,000 in 24 h, the scan says the token is barely traded (with the top pool's unique traders). A dead token is not a rug signal, but it is not "safe" either.
 
-On Solana, CoinGecko currently reports `is_honeypot` as `unknown`, so the honeypot check usually shows *no data*; the freeze-authority check covers the main way a Solana token blocks selling.
+On Solana, CoinGecko usually reports `is_honeypot` as `unknown`, so Rug-Scout runs a **sell test** on the top pool's recent trades instead: 3+ distinct wallets selling passes, 8+ buys with no sell at all is flagged as a possible honeypot, and anything in between is reported as too few trades to tell. A live freeze authority (checked separately) is the other common way a Solana token blocks selling.
 
 Tiers: **0–30 low**, **31–60 caution**, **61+ high**. Thresholds are heuristics, kept in one place (`rugscout/scoring.py`) so they are easy to tune.
 
@@ -213,6 +233,7 @@ While the transaction is not visible yet, the API answers `402` with `"retryable
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
 | `GET /v1/track-record` | free | hourly track-record summary |
+| `POST /mcp` | free (Deep scan paid) | remote MCP endpoint |
 | `GET /v1/chart?pool=&token=` | free | price and volume candles for the chart |
 | `GET /v1/wallet?owner=` | free | a wallet's USDC balance and SPL tokens (Solana RPC `getTokenAccountsByOwner`, both token programs), named and valued with CoinGecko |
 

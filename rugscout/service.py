@@ -88,7 +88,7 @@ class RugScout:
         pool_list = [] if pools_failed else pools
         trades = None
         top = max(pool_list, key=lambda p: p.reserve_usd or 0.0) if pool_list else None
-        if facts.developer_address and top is not None:
+        if top is not None:  # one call feeds the sell test (honeypot) and the creator-sales check
             try:
                 trades = await self.cg.pool_trades(top.address)
             except Exception:

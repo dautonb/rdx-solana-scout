@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from helpers import CLEAN, CLEAN_POOL, RUG, RUG_POOL, pool, pools, token_info
@@ -164,3 +165,32 @@ def test_no_creator_sales():
     assert flags_by_key(result)["creator_selling"].status == "ok"
     assert (result.known_checks, result.total_checks) == (8, 9)
     assert result.holders["distribution"] == {"top_10": 33.0262, "11_20": 13.1411, "21_40": 18.6001, "rest": 35.2326}
+
+
+def _sell_test(trades):
+    result = score_token(parse_token_info(BUNKER_INFO, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW, top_pool_trades=trades)
+    return flags_by_key(result)["honeypot"]
+
+
+def test_sell_test_passes_when_wallets_can_sell():
+    trades = [trade(f"Seller{i}" + "1" * 38, BUNKER, 50) for i in range(3)]
+    flag = _sell_test(trades)
+    assert flag.status == "ok" and "3 wallets sold" in flag.label and flag.source_url.endswith("DwuhdBSzAGvjXJz9k5E3Yp1PbMNdveJCSncHpxEdjv47")
+
+
+def test_sell_test_fails_when_nobody_can_sell():
+    buys = [{"from_address": f"Buyer{i}" + "1" * 39, "from_token": "So11111111111111111111111111111111111111112", "to_token": BUNKER, "volume_usd": 20} for i in range(8)]
+    flag = _sell_test(buys)
+    assert flag.status == "risk" and flag.points == WEIGHTS["honeypot"] and "8 buys and no sells" in flag.label
+
+
+def test_sell_test_says_too_few_trades_instead_of_guessing():
+    assert _sell_test([trade(DEV, BUNKER, 10)]).status == "unknown"
+    assert _sell_test(None).label == "Sell test (no recent trades available)"
+
+
+def test_coingecko_verdict_wins_over_the_sell_test():
+    info = json.loads(json.dumps(BUNKER_INFO)); info["data"]["attributes"]["is_honeypot"] = True
+    result = score_token(parse_token_info(info, BUNKER), parse_pools(BUNKER_POOLS, "solana"), now=NOW,
+                         top_pool_trades=[trade(f"Seller{i}" + "1" * 38, BUNKER, 50) for i in range(5)])
+    assert flags_by_key(result)["honeypot"].status == "risk"

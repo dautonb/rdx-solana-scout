@@ -54,16 +54,15 @@
   .status { min-height: 22px; margin: 14px 0; color: var(--muted); font-size: 14px; }
   .status.error { color: var(--high); }
 
-  /* ---------- caution tape: the agent's latest calls */
-  html, body { overflow-x: clip; }
-  .tape { position: relative; margin: 8px calc(50% - 50vw) 0; width: 100vw; background: var(--brand); color: var(--ink); overflow: hidden; transform: rotate(-1.2deg) scaleX(1.04);
-          border-block: 7px solid transparent; border-image: repeating-linear-gradient(135deg, var(--ink) 0 9px, var(--brand) 9px 18px) 7; }
+  /* ---------- caution tape: the agent's latest calls, a slim ticker above everything */
+  .tape { background: var(--brand); color: var(--ink); overflow: hidden;
+          border-bottom: 4px solid transparent; border-image: repeating-linear-gradient(135deg, var(--ink) 0 7px, var(--brand) 7px 14px) 4; }
   .tape[hidden] { display: none; }
-  .tape-track { display: flex; width: max-content; animation: tape 48s linear infinite; }
+  .tape-track { display: flex; width: max-content; animation: tape 90s linear infinite; }
   .tape:hover .tape-track { animation-play-state: paused; }
-  .tape-item { display: inline-flex; gap: 10px; align-items: baseline; padding: 9px 22px; white-space: nowrap; font-weight: 800; font-stretch: 75%; font-size: 17px; text-transform: uppercase; letter-spacing: .02em; }
-  .tape-item a { color: var(--ink); } .tape-item small { font-weight: 600; font-size: 13px; text-transform: none; }
-  .tape-item::after { content: "◆"; margin-left: 22px; font-size: 11px; }
+  .tape-item { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 18px; white-space: nowrap; font-weight: 750; font-stretch: 85%; font-size: 13.5px; }
+  .tape-item a { color: var(--ink); } .tape-item small { font-weight: 500; font-size: 12.5px; }
+  .tape-item::after { content: "◆"; margin-left: 18px; font-size: 9px; }
   @keyframes tape { to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) { .tape-track { animation: none; } .tape { overflow-x: auto; } }
 
@@ -75,6 +74,9 @@
   .offer p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
   .offer .price { color: var(--text); font-weight: 600; }
   .offer button { padding: 7px 12px; font-size: 13.5px; }
+  .mcp-url { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
+  .mcp-url code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mcp-url button { padding: 6px 10px; }
 
   /* ---------- menus */
   #walletBtn.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--low); margin-right: 8px; vertical-align: middle; }
@@ -91,6 +93,30 @@
   .btn-tg:hover { text-decoration: none; filter: brightness(1.08); }
   .btn-tg[hidden] { display: none; }
   button.btn-tg { width: 100%; border: 0; font: 700 15px var(--sans); cursor: pointer; }
+
+  /* ---------- connect your agent */
+  .connect { margin: 64px 0 0; max-width: 860px; }
+  .connect h2 { margin: 0 0 6px; font-size: clamp(24px, 3.4vw, 32px); font-weight: 800; font-stretch: 115%; }
+  .connect .intro { margin: 0 0 16px; color: var(--muted); font-size: 16px; max-width: 70ch; }
+  .mcp-url.big code { font-size: 14.5px; padding: 11px 12px; color: var(--text); }
+  .mcp-url.big button { padding: 11px 14px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 10px 12px; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
+  .panel { padding: 16px 0 0; }
+  .panel[hidden] { display: none; }
+  .panel ol { margin: 0; padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .panel li { min-width: 0; }
+  .panel p { margin: 0 0 8px; color: var(--muted); }
+  .code { position: relative; margin: 8px 0 4px; }
+  .code pre { margin: 0; padding: 12px 14px; padding-right: 74px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font: 13px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+  .code button { position: absolute; top: 8px; right: 8px; }
+  .connect code { font-family: var(--mono); font-size: .9em; }
+  .connect-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 26px; }
+  .connect-cols li { overflow-wrap: anywhere; }
+  .connect-cols h3 { margin: 0 0 8px; font-size: 16px; }
+  .connect-cols ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 14.5px; }
+  @media (max-width: 760px) { .connect-cols { grid-template-columns: minmax(0, 1fr); } }
 
   /* ---------- result */
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-top: 16px; }
@@ -178,6 +204,7 @@
 </style>
 </head>
 <body>
+<div class="tape" id="tape" hidden aria-label="The agent's latest calls"><div class="tape-track" id="tapeTrack"></div></div>
 <main>
   <div class="top">
     <a class="mark" href="/" aria-label="Rug-Scout home"><i aria-hidden="true"></i>Rug-Scout</a>
@@ -229,7 +256,6 @@
     </div>
   </section>
 
-  <div class="tape" id="tape" hidden aria-label="The agent's latest calls"><div class="tape-track" id="tapeTrack"></div></div>
 
   <div class="status" id="status" role="status" aria-live="polite"></div>
 
@@ -310,8 +336,95 @@
     </div>
     <div>
       <h2>For AI agents</h2>
-      <p>Deep scan speaks x402: any agent can pay in USDC on Solana or Base. An MCP server lets agents scan before they swap, within a budget you set.</p>
-      <span id="offerMcp"></span>
+      <p>Connect any MCP client to the endpoint below. Scans are free; Deep scan takes x402 payments in USDC on Solana or Base.</p>
+      <div class="mcp-url"><code id="mcpUrl">/mcp</code><button type="button" class="small" id="mcpCopy">Copy</button></div>
+      <a href="#connect">How to connect your agent</a>
+    </div>
+  </section>
+
+  <section class="connect" id="connect" aria-labelledby="connectTitle">
+    <h2 id="connectTitle">Connect your AI agent</h2>
+    <p class="intro">Rug-Scout is a remote MCP server: add one URL to your AI client and your agent can check tokens on its own. Nothing to install, no API key.</p>
+    <div class="mcp-url big"><code class="fill">{URL}</code><button type="button" data-copy="{URL}">Copy URL</button></div>
+
+    <div class="tabs" role="tablist" aria-label="AI client">
+      <button type="button" role="tab" aria-selected="true" data-tab="cc">Claude Code</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="claude">Claude app</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="cursor">Cursor</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="vscode">VS Code</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="curl">Any client</button>
+    </div>
+
+    <div class="panel" data-panel="cc">
+      <ol>
+        <li>In a terminal, add the server:
+          <div class="code"><pre class="fill">claude mcp add --transport http rug-scout {URL}</pre><button type="button" class="small" data-copy-pre>Copy</button></div></li>
+        <li>Check it: <code>claude mcp list</code> shows <b>rug-scout</b> as connected.</li>
+        <li>Start <code>claude</code> and ask one of the prompts below.</li>
+      </ol>
+    </div>
+    <div class="panel" data-panel="claude" hidden>
+      <ol>
+        <li>In Claude (web or desktop), open <b>Settings → Connectors</b> and choose <b>Add custom connector</b>.</li>
+        <li>Name it <b>Rug-Scout</b> and paste the URL above. No sign-in is needed.</li>
+        <li>In a new chat, turn Rug-Scout on in the tools menu, then ask one of the prompts below.</li>
+      </ol>
+      <p class="note">Custom connectors depend on your Claude plan. If you do not see the option, use Claude Code.</p>
+    </div>
+    <div class="panel" data-panel="cursor" hidden>
+      <ol>
+        <li>Open <code>~/.cursor/mcp.json</code> (all projects) or <code>.cursor/mcp.json</code> (one project) and add:
+          <div class="code"><pre class="fill">{
+  "mcpServers": {
+    "rug-scout": { "url": "{URL}" }
+  }
+}</pre><button type="button" class="small" data-copy-pre>Copy</button></div></li>
+        <li>In <b>Cursor Settings → MCP</b>, rug-scout turns green with 5 tools.</li>
+        <li>Ask in the Agent chat.</li>
+      </ol>
+    </div>
+    <div class="panel" data-panel="vscode" hidden>
+      <ol>
+        <li>Create <code>.vscode/mcp.json</code> in your project:
+          <div class="code"><pre class="fill">{
+  "servers": {
+    "rug-scout": { "type": "http", "url": "{URL}" }
+  }
+}</pre><button type="button" class="small" data-copy-pre>Copy</button></div></li>
+        <li>Press <b>Start</b> above the server name in that file.</li>
+        <li>Open Copilot Chat in <b>Agent</b> mode and ask.</li>
+      </ol>
+    </div>
+    <div class="panel" data-panel="curl" hidden>
+      <p>The endpoint speaks MCP over Streamable HTTP (JSON-RPC 2.0, one POST per message). List the tools:</p>
+      <div class="code"><pre class="fill">curl -s {URL} -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre><button type="button" class="small" data-copy-pre>Copy</button></div>
+      <p>Scan a token:</p>
+      <div class="code"><pre class="fill">curl -s {URL} -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scan_token","arguments":{"token":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}}}'</pre><button type="button" class="small" data-copy-pre>Copy</button></div>
+    </div>
+
+    <div class="connect-cols">
+      <div>
+        <h3>Try asking</h3>
+        <ul>
+          <li>Is token DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 safe to buy? Use rug-scout.</li>
+          <li>Scout the newest Solana pools and tell me which ones look like rugs.</li>
+          <li>What is Rug-Scout's track record so far?</li>
+          <li>How busy is Solana right now? What priority fee should I set?</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Tools</h3>
+        <ul>
+          <li><code>scan_token</code>: free scan with a source link for every check</li>
+          <li><code>deep_scan_token</code>: 0.02 USDC, who is selling, top holders, every pool</li>
+          <li><code>scout_new_pools</code>, <code>track_record</code>, <code>solana_priority_fee</code></li>
+        </ul>
+        <p class="note">Deep scan: call it once without <code>payment</code> to get the options (x402 in USDC on Solana or Base, or a Solana memo transfer), pay with your agent's x402 wallet, then call again with <code>payment</code>. Your agent should ask you before it pays.</p>
+      </div>
     </div>
   </section>
 
@@ -741,6 +854,26 @@ function refreshTg() {
 function openTg() { closeMenu(); refreshTg(); $("tgMenu").hidden = false; $("tgHeadBtn").setAttribute("aria-expanded", "true"); }
 $("tgHeadBtn").addEventListener("click", () => ($("tgMenu").hidden ? openTg() : closeTg()));
 $("tgConnect").addEventListener("click", async () => { if (await connectWallet()) refreshTg(); });
+$("mcpUrl").textContent = location.origin + "/mcp";
+const MCP_URL = location.origin + "/mcp";
+document.querySelectorAll(".fill").forEach((n) => { n.textContent = n.textContent.split("{URL}").join(MCP_URL); });
+document.querySelectorAll("[data-copy]").forEach((b) => { b.dataset.copy = b.dataset.copy.split("{URL}").join(MCP_URL); });
+async function copyText(button, text) {
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; } catch { button.textContent = "Select and copy"; }
+  setTimeout(() => { button.textContent = label; }, 1600);
+}
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b, b.dataset.copy)));
+document.querySelectorAll("[data-copy-pre]").forEach((b) => b.addEventListener("click", () => copyText(b, b.previousElementSibling.textContent)));
+document.querySelectorAll(".tabs [role=tab]").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll(".tabs [role=tab]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+  document.querySelectorAll(".panel").forEach((p) => { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+}));
+$("mcpCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(location.origin + "/mcp"); $("mcpCopy").textContent = "Copied"; }
+  catch { $("mcpCopy").textContent = "Select and copy"; }
+  setTimeout(() => { $("mcpCopy").textContent = "Copy"; }, 1600);
+});
 $("offerTg").addEventListener("click", (e) => { e.stopPropagation(); window.scrollTo({ top: 0, behavior: "smooth" }); openTg(); });
 window.addEventListener("load", () => connectWallet(true));
 
@@ -841,7 +974,6 @@ api("/health").then(({ body }) => {
   }
   if (body.telegram_bot) telegramBot = body.telegram_bot;
   refreshTg();
-  if (body.repo_url) $("offerMcp").append(link(body.repo_url + "#for-ai-agents-mcp-server-with-pay-per-call", "MCP setup ↗"));
   if (current) showAlertLink(current);
 }).catch(() => {});
 const fromUrl = new URLSearchParams(location.search).get("token");

@@ -39,6 +39,8 @@ THRESHOLDS = {
     "dev_holding_pct": 10.0,  # the creator wallet still holds more than this share of supply
     "creator_sold_usd": 1_000.0,  # creator wallet sold at least this much in the top pool's recent trades
     "creator_sell_count": 3,  # ... or at least this many times
+    "sell_test_min_sellers": 3,  # this many distinct wallets selling = the token can be sold
+    "sell_test_min_buys": 8,  # this many buys with no sell at all = possible honeypot
     "inactive_volume_usd": 1_000.0,  # 24h volume across all pools below this: barely traded
 }
 
@@ -127,13 +129,24 @@ def score_token(
     p_url = pool_url(network, top.address) if top else t_url
     flags: List[Flag] = []
 
-    # 1. Honeypot (CoinGecko's own security check)
+    # 1. Honeypot: CoinGecko's verdict when it has one; otherwise a sell test on the top pool's recent trades
+    #    (on Solana CoinGecko usually reports "unknown", so the trades decide).
     if token.is_honeypot is True:
-        flags.append(_flag("honeypot", "Flagged as a honeypot: buyers may be unable to sell", "risk", "yes", t_url))
+        flags.append(_flag("honeypot", "CoinGecko flags it as a honeypot: buyers may be unable to sell", "risk", "yes", t_url))
     elif token.is_honeypot is False:
-        flags.append(_flag("honeypot", "Not flagged as a honeypot", "ok", "no", t_url))
+        flags.append(_flag("honeypot", "CoinGecko: not a honeypot", "ok", "no", t_url))
+    elif top_pool_trades is not None and top is not None:
+        buys = [t for t in top_pool_trades if t.get("to_token") == token.address]
+        sellers = {t.get("from_address") for t in top_pool_trades if t.get("from_token") == token.address and t.get("from_address")}
+        if len(sellers) >= THRESHOLDS["sell_test_min_sellers"]:
+            flags.append(_flag("honeypot", f"Sell test passed: {len(sellers)} wallets sold in the top pool's recent trades", "ok", f"{len(sellers)} sellers", p_url))
+        elif not sellers and len(buys) >= THRESHOLDS["sell_test_min_buys"]:
+            flags.append(_flag("honeypot", f"Sell test failed: {len(buys)} buys and no sells in the top pool's recent trades (possible honeypot)",
+                               "risk", f"{len(buys)} buys / 0 sells", p_url))
+        else:
+            flags.append(_flag("honeypot", f"Sell test: too few recent trades to tell ({len(buys)} buys, {len(sellers)} sellers)", "unknown", "too few trades", p_url))
     else:
-        flags.append(_flag("honeypot", "Honeypot check (CoinGecko: unknown for this token)", "unknown", "no data", t_url))
+        flags.append(_flag("honeypot", "Sell test (no recent trades available)", "unknown", "no data", t_url))
 
     # 2-3. Mint and freeze authority
     flags.append(_authority_flag("mint_authority", token.mint_authority_live, token, t_url, "Mint"))
