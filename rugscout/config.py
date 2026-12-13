@@ -67,6 +67,18 @@ class Settings:
     repo_url: str = ""
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
+    # x402 v2 through the CDP facilitator (Solana + Base)
+    cdp_api_key_id: str = ""
+    cdp_api_key_secret: str = ""
+    x402_facilitator_url: str = "https://api.cdp.coinbase.com/platform/v2/x402"
+    x402_networks: str = "solana,base"
+    x402_evm_pay_to: str = ""
+    x402_base_usdc_name: str = "USD Coin"
+    x402_base_usdc_version: str = "2"
+
+    @property
+    def x402_configured(self) -> bool:
+        return bool(self.cdp_api_key_id and self.cdp_api_key_secret)
 
     @property
     def price_usdc(self) -> str:
@@ -107,6 +119,13 @@ def load_settings() -> Settings:
         repo_url=_repo_url(),
         telegram_bot_username=_env("TELEGRAM_BOT_USERNAME").lstrip("@"),
         telegram_webhook_secret=_env("TELEGRAM_WEBHOOK_SECRET"),
+        cdp_api_key_id=_env("CDP_API_KEY_ID"),
+        cdp_api_key_secret=_env("CDP_API_KEY_SECRET"),
+        x402_facilitator_url=_env("X402_FACILITATOR_URL", "https://api.cdp.coinbase.com/platform/v2/x402").rstrip("/"),
+        x402_networks=_env("X402_NETWORKS", "solana,base"),
+        x402_evm_pay_to=_env("X402_EVM_PAY_TO"),
+        x402_base_usdc_name=_env("X402_BASE_USDC_NAME", "USD Coin"),
+        x402_base_usdc_version=_env("X402_BASE_USDC_VERSION", "2"),
     )
 
 

@@ -77,11 +77,34 @@ The header's **Telegram alerts** button opens the bot; with a wallet connected i
 Setup (once): create a bot with @BotFather, then
 
 ```bash
-TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=<any long random string> \
-  python scripts/telegram_setup.py https://<your-app>.vercel.app
+python scripts/telegram_setup.py https://<your-app>.vercel.app   # asks for the bot token, creates the webhook secret
 ```
 
 and set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` on Vercel and as repository secrets. The webhook rejects calls without the secret header Telegram sends.
+
+## x402: any agent can pay, on Solana or Base
+
+`/v1/deep-scan` speaks **x402 v2**, settled by the **Coinbase CDP facilitator**. Without payment it answers `402` with a base64 `PAYMENT-REQUIRED` header (the same object is in the body under `x402`) offering:
+
+| Network | Asset | Notes |
+|---|---|---|
+| Solana mainnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) | USDC | `extra.feePayer` from the facilitator (the payer needs no SOL); `extra.memo` = `rugscout:<token>`, so a payment only unlocks that token |
+| Base (`eip155:8453`) | USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | EIP-3009 transfer authorization |
+
+An x402 client picks one, signs, and retries with `PAYMENT-SIGNATURE`. The server checks the choice against its own requirements, calls the facilitator's `/verify`, runs the Deep scan, then calls `/settle`, and answers `200` with a `PAYMENT-RESPONSE` header. The scan runs before settlement, so a failed scan never charges anyone. The older memo flow (used by the web page's wallet button and the bundled MCP server) keeps working beside it.
+
+Setup: create a CDP **Secret API Key** (Ed25519) at portal.cdp.coinbase.com and set on Vercel:
+
+| Variable | |
+|---|---|
+| `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET` | authenticate to the facilitator (JWT per call) |
+| `RECEIVER_WALLET` | Solana address that receives USDC (needs a USDC account) |
+| `X402_EVM_PAY_TO` | Base address that receives USDC |
+| `X402_NETWORKS` | default `solana,base` |
+| `X402_FACILITATOR_URL` | default `https://api.cdp.coinbase.com/platform/v2/x402` |
+| `X402_BASE_USDC_NAME` / `_VERSION` | EIP-712 domain of Base USDC, default `USD Coin` / `2` |
+
+Check what is offered: `curl -si "https://<app>/v1/deep-scan?token=<mint>" | grep -i payment-required | cut -d' ' -f2 | base64 -d`.
 
 ## For AI agents: MCP server with pay-per-call
 

@@ -30,6 +30,7 @@ from .http import UpstreamError
 from .service import InvalidInput, RugScout, TokenNotFound
 from .solana_pay import PaymentCheck, payment_reference
 from .bot import handle_update
+from . import x402
 from .telegram import send_message
 
 log = logging.getLogger("rugscout")
@@ -92,9 +93,11 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = None) -> Starlette:
+def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = None,
+               facilitator: Optional[x402.Facilitator] = None) -> Starlette:
     settings = settings or load_settings()
     scout = scout or RugScout(settings)
+    facilitator = facilitator or x402.Facilitator(settings, get_json=scout._get_json, post_json=scout._post)
     free_limiter = RateLimiter(limit=30, window_seconds=60)
     try:
         page = (STATIC / "index.html").read_text(encoding="utf-8")
@@ -184,6 +187,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
                 "coingecko_key_configured": bool(settings.coingecko_api_key),
                 "single_use_store": "upstash" if scout.claims.shared else "memory",
                 "repo_url": settings.repo_url or None,
+                "x402": {"configured": settings.x402_configured, "networks": x402.networks(settings) if settings.x402_configured else []},
                 "telegram_bot": settings.telegram_bot_username or None,
             }
         )
@@ -217,13 +221,69 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             return failure(exc)
         return stamp(result, "free", None)
 
+    def resource_url(request: Request) -> str:
+        host = request.headers.get("host")
+        query = f"?{request.url.query}" if request.url.query else ""
+        return f"https://{host}{request.url.path}{query}" if host else str(request.url)
+
+    async def x402_challenge(request: Request, subject: str, error: str, base: Optional[Dict[str, Any]] = None,
+                             status: int = 402, extra_headers: Optional[Dict[str, str]] = None) -> JSONResponse:
+        """402 carrying both the x402 v2 PaymentRequired (header + body) and the Solana memo instructions."""
+        body = dict(base or {"error": "payment_required", "message": error, "retryable": False, "payment": instructions(subject)})
+        headers = dict(extra_headers or {})
+        if settings.x402_configured:
+            accepted = await x402.accepts(settings, facilitator, subject)
+            if accepted:
+                required = x402.payment_required(resource_url(request), "Rug-Scout Deep scan: sell pressure, top 10 holders, every pool", accepted, error)
+                body["x402"] = required
+                headers["PAYMENT-REQUIRED"] = x402.b64json(required)
+        return JSONResponse(body, status_code=status, headers=headers)
+
+    async def deep_scan_x402(request: Request, token: str, header: str) -> Response:
+        try:
+            payload = x402.decode_header(header)
+        except ValueError:
+            return await x402_challenge(request, token, "PAYMENT-SIGNATURE is not base64 JSON")
+        requirement = x402.select(payload, await x402.accepts(settings, facilitator, token))
+        if requirement is None:
+            return await x402_challenge(request, token, "payment does not match this resource's requirements (x402Version 2, scheme, network, amount, asset, payTo)")
+        try:
+            verdict = await facilitator.verify(payload, requirement)
+        except Exception:
+            log.exception("x402 verify failed")
+            return _error(503, "payment_check_unavailable", "The x402 facilitator did not answer. Nothing was charged; retry.", retryable=True)
+        if not verdict.get("isValid"):
+            return await x402_challenge(request, token, f"payment rejected: {verdict.get('invalidReason') or 'invalid'}")
+        try:
+            result = await scout.deep_scan(token)
+        except Exception as exc:
+            return failure(exc)  # not settled, so nothing was charged
+        try:
+            settled = await facilitator.settle(payload, requirement)
+        except Exception:
+            log.exception("x402 settle failed")
+            return _error(503, "settlement_unavailable", "Settlement did not go through. Nothing was charged; retry.", retryable=True)
+        if not settled.get("success"):
+            return await x402_challenge(request, token, f"settlement failed: {settled.get('errorReason') or 'unknown'}",
+                                        extra_headers={"PAYMENT-RESPONSE": x402.b64json(settled)})
+        result["access"] = {"mode": "paid", "payment": x402.receipt(settled, requirement)}
+        return JSONResponse(result, headers={"X-Access": "paid", "PAYMENT-RESPONSE": x402.b64json(settled), "Cache-Control": "no-store"})
+
     async def deep_scan(request: Request) -> Response:
-        """Paid tier, always (Judge Mode does not unlock it): the scan plus sell pressure, top holders and every pool."""
+        """Paid tier, always (Judge Mode does not unlock it): the scan plus sell pressure, top holders and every pool.
+        Pays with x402 v2 (PAYMENT-SIGNATURE, Solana or Base USDC via the CDP facilitator) or a Solana USDC memo payment."""
         token = request.query_params.get("token", "").strip()
         if not is_valid_address(token):
             return _error(422, "invalid_input", "token must be a Solana mint address (base58, 32-44 characters)")
+        x402_header = request.headers.get("payment-signature") or request.headers.get("x-payment")
+        if x402_header and settings.x402_configured:
+            return await deep_scan_x402(request, token, x402_header)
         granted = await access(request, token, judge_mode_ok=False)
         if isinstance(granted, Response):
+            if granted.status_code == 402:
+                import json as _json
+
+                return await x402_challenge(request, token, "payment required", base=_json.loads(granted.body))
             return granted
         mode, check = granted
         try:
@@ -329,8 +389,8 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
                 CORSMiddleware,
                 allow_origins=["*"],
                 allow_methods=["GET"],
-                allow_headers=["X-Payment-Signature", "X-Judge-Token"],
-                expose_headers=["X-Access"],
+                allow_headers=["X-Payment-Signature", "X-Judge-Token", "PAYMENT-SIGNATURE", "X-PAYMENT"],
+                expose_headers=["X-Access", "PAYMENT-REQUIRED", "PAYMENT-RESPONSE"],
             ),
         ],
     )

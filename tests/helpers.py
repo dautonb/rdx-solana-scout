@@ -169,6 +169,7 @@ class FakeHTTP:
         self.rpc = rpc or {}
         self.calls: List[tuple] = []
         self.redis: Dict[str, str] = {}
+        self.post_routes: Dict[str, Callable[[Any, Dict[str, str]], Any]] = {}  # URL suffix -> handler(body, headers)
 
     async def get_json(self, url: str, *, params=None, headers=None, timeout=None) -> Any:
         self.calls.append(("GET", url, dict(params or {}), dict(headers or {})))
@@ -182,6 +183,12 @@ class FakeHTTP:
 
     async def post_json(self, url: str, *, json_body=None, headers=None, timeout=None) -> Any:
         self.calls.append(("POST", url, json_body, dict(headers or {})))
+        for suffix, handler in self.post_routes.items():
+            if url.endswith(suffix):
+                answer = handler(json_body, dict(headers or {}))
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
         if isinstance(json_body, dict) and "method" in json_body:
             handler = self.rpc.get(json_body["method"])
             if handler is None:
