@@ -5,7 +5,7 @@ Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGe
 | | |
 |---|---|
 | **Live app** | https://rug-scout.rdxdata.xyz |
-| **Demo video (3 min)** | [VIDEO_URL](https://youtu.be/SiNpvG24m6U) |
+| **Demo video (3 min)** | [VIDEO_URL](https://youtu.be/badsmYUz-ho) |
 | **MCP endpoint** | `https://rug-scout.rdxdata.xyz/mcp` (see [Remote MCP endpoint](#remote-mcp-endpoint)) |
 | **Telegram bot** | [@rug_scout_bot](https://t.me/rug_scout_bot) |
 | **Track AI Agents** | Long Tail: a CoinGecko API Hackathon on Solana |
