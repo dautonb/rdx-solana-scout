@@ -1,7 +1,55 @@
 {
  "alerts": {
-  "count": 1199,
+  "count": 1203,
   "recent": [
+   {
+    "alerted_at": "2026-12-30T21:07:20.525231+00:00",
+    "detected_at": "2026-12-30T20:07:13.697723+00:00",
+    "hours_after": 1.0,
+    "liquidity_before": 2849.25802004241,
+    "liquidity_change_pct": -88.82,
+    "liquidity_now": 318.6862,
+    "score": 25,
+    "symbol": "RICK",
+    "tier": "unverified",
+    "token": "DgeoUHr87cvEGJdbnhiJXUAyJ1sfxnMwBn3RzTt6pump"
+   },
+   {
+    "alerted_at": "2026-12-30T21:07:20.525231+00:00",
+    "detected_at": "2026-12-30T20:07:13.697723+00:00",
+    "hours_after": 1.0,
+    "liquidity_before": 1082.30821172707,
+    "liquidity_change_pct": -99.13,
+    "liquidity_now": 9.459,
+    "score": 25,
+    "symbol": "DOGE PAID",
+    "tier": "low",
+    "token": "3MB74MDhKEpcwJcwkSC1wU2s4zvXZ5N6TVfj6kvUpump"
+   },
+   {
+    "alerted_at": "2026-12-30T21:07:20.525231+00:00",
+    "detected_at": "2026-12-30T20:07:13.697723+00:00",
+    "hours_after": 1.0,
+    "liquidity_before": 1219.1244,
+    "liquidity_change_pct": -99.72,
+    "liquidity_now": 3.4599,
+    "score": 25,
+    "symbol": "$FLOMP",
+    "tier": "low",
+    "token": "5a3uPSizxMTYEx63Zo3XQqwWLysTY3XaDoQpXUDkFsJr"
+   },
+   {
+    "alerted_at": "2026-12-30T21:07:20.525231+00:00",
+    "detected_at": "2026-12-30T08:07:19.103173+00:00",
+    "hours_after": 13.0,
+    "liquidity_before": 1090.92022577409,
+    "liquidity_change_pct": -87.66,
+    "liquidity_now": 134.6284,
+    "score": 25,
+    "symbol": "$SHU",
+    "tier": "unverified",
+    "token": "5rJ4UBaCkNzyweAz5adYT4MSQFSQH5iR6Ca9u7Ggstod"
+   },
    {
     "alerted_at": "2026-12-30T19:07:15.537865+00:00",
     "detected_at": "2026-12-30T14:07:18.959884+00:00",
@@ -73,54 +121,6 @@
     "symbol": "ASF",
     "tier": "unverified",
     "token": "AbALTSx1RAYBYQmhKe6HTqu56NAyauVMHXDgDZEKTcHn"
-   },
-   {
-    "alerted_at": "2026-12-30T17:07:19.318633+00:00",
-    "detected_at": "2026-12-30T16:07:30.836012+00:00",
-    "hours_after": 1.0,
-    "liquidity_before": 3977.38828588666,
-    "liquidity_change_pct": -57.82,
-    "liquidity_now": 1677.5873,
-    "score": 25,
-    "symbol": "ORIGAMI",
-    "tier": "unverified",
-    "token": "DZzdKvttA2FHLvRXrmJh1zGmDKVcAYwP7XTGmXWk2ray"
-   },
-   {
-    "alerted_at": "2026-12-30T17:07:19.318633+00:00",
-    "detected_at": "2026-12-30T16:07:30.836012+00:00",
-    "hours_after": 1.0,
-    "liquidity_before": 1637.70778292215,
-    "liquidity_change_pct": -82.44,
-    "liquidity_now": 287.6511,
-    "score": 25,
-    "symbol": "$GOAT",
-    "tier": "unverified",
-    "token": "66RNVgURgE2rV3X832C9UkRhqETYMQwTnZhV6jFzpump"
-   },
-   {
-    "alerted_at": "2026-12-30T16:07:30.836012+00:00",
-    "detected_at": "2026-12-30T15:07:16.279020+00:00",
-    "hours_after": 1.0,
-    "liquidity_before": 11629.635644217671,
-    "liquidity_change_pct": -100.0,
-    "liquidity_now": 0.0484421857708,
-    "score": 25,
-    "symbol": "1M",
-    "tier": "unverified",
-    "token": "Hypik4fHzBAAfqLwFjU6w1BvRZFnfERtrbYhgA4uYkC3"
-   },
-   {
-    "alerted_at": "2026-12-30T15:07:16.279020+00:00",
-    "detected_at": "2026-12-30T14:07:18.959884+00:00",
-    "hours_after": 1.0,
-    "liquidity_before": 12088.1114786483,
-    "liquidity_change_pct": -100.0,
-    "liquidity_now": 0.00113137244003802,
-    "score": 65,
-    "symbol": "FCR",
-    "tier": "high",
-    "token": "DZUrXKCZabCKZdPGjuWJLxPJ1c3aEXkcaKCkvadHQXPM"
    }
   ],
   "rule": "liquidity down 50% or more since detection, checked hourly for 24h"
@@ -131,211 +131,211 @@
   "universe": "newest Solana pools from CoinGecko (megafilter, else new_pools), base tokens, quote assets skipped"
  },
  "first_follow_up_at": "2026-12-13T17:53:44.009152+00:00",
- "followed_up": 4546,
- "generated_at": "2026-12-30T20:07:13.697723+00:00",
+ "followed_up": 4566,
+ "generated_at": "2026-12-30T21:07:20.525231+00:00",
  "last_run": {
-  "alerts": 0,
-  "due": 0,
+  "alerts": 4,
+  "due": 20,
   "errors": [],
-  "followed_up": 0,
+  "followed_up": 20,
   "new": 10,
-  "watched": 84
+  "watched": 86
  },
  "latest": [
   {
    "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": 1436.58442777076,
+   "score": 25,
+   "symbol": "NutSock",
+   "tier": "unverified",
+   "token": "6Pq5gBvrr1i6ntpXCLaetTN6agJZwJPz1onPDpP5pump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": 963.098845693963,
+   "score": 25,
+   "symbol": "NOVALUE",
+   "tier": "unverified",
+   "token": "4D3ANemWmd6bHoo4gSix2yb3kLEmACETuhQNGrhFp5bs"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": 2147.5009,
+   "score": 25,
+   "symbol": "JRG",
+   "tier": "unverified",
+   "token": "Evqf6AHDwDxULXMaJ1EyopA4bFXMPdCxCTLmUfNWobrH"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": 888.605556007481,
+   "score": 25,
+   "symbol": "W",
+   "tier": "unverified",
+   "token": "ALh2x3ymg2RojeJHa1MRYeksaxGsaadaraS15eHF7wP3"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
    "liquidity_usd": null,
-   "score": 65,
-   "symbol": "y=0.6\u00d7e\u02e3",
-   "tier": "high",
-   "token": "G8cQ8D3X9bkHJdQQp8bvrqt8ErcE54bQNx4HUCbzpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 2849.25802004241,
-   "score": 25,
-   "symbol": "RICK",
+   "score": 10,
+   "symbol": "NOVALUE",
    "tier": "unverified",
-   "token": "DgeoUHr87cvEGJdbnhiJXUAyJ1sfxnMwBn3RzTt6pump"
+   "token": "BsvxvPrf5A6WF6Jdyo83HA1FTbZKqEza6aqGrkEaWzR"
   },
   {
    "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 1082.30821172707,
-   "score": 25,
-   "symbol": "DOGE PAID",
-   "tier": "low",
-   "token": "3MB74MDhKEpcwJcwkSC1wU2s4zvXZ5N6TVfj6kvUpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 0.0587647864556044,
-   "score": 25,
-   "symbol": "U\u200cS\u200cDT",
-   "tier": "low",
-   "token": "DTUBd8xZGQFw4XMvrXu4xBAmdceMxyJ5pZ7xnqMdHSm"
-  },
-  {
-   "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 1367.22117284175,
-   "score": 25,
-   "symbol": "Mark",
-   "tier": "low",
-   "token": "7a2kYuUWdB9er2s6jAxKxQCihigsFZAH347MdyCJpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 1692.14941787918,
-   "score": 25,
-   "symbol": "BLOX",
-   "tier": "low",
-   "token": "6CUAH2XNate5XQTvacFaUg7f8jBgs1THWoqVCbunag96"
-  },
-  {
-   "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 4310.2979,
-   "score": 25,
-   "symbol": "MILLY",
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": null,
+   "score": 10,
+   "symbol": "666",
    "tier": "unverified",
-   "token": "7uTrhKXSy4USrG1RJJAR4LRzHFEw1FUzwzGXVpwNETCH"
+   "token": "HUSCsxq4Bh3zykRQmoSdDMUkPH9hQjrne7Sd2qrfpump"
   },
   {
    "checked": false,
-   "detected_at": "2026-12-30T20:07:13.697723+00:00",
-   "liquidity_usd": 1219.1244,
-   "score": 25,
-   "symbol": "$FLOMP",
-   "tier": "low",
-   "token": "5a3uPSizxMTYEx63Zo3XQqwWLysTY3XaDoQpXUDkFsJr"
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": null,
+   "score": 10,
+   "symbol": "SOCK",
+   "tier": "unverified",
+   "token": "GSuJiZt8CchEwe2aBiDZk8PZDxZDVZp4takUDPdwwxiw"
+  },
+  {
+   "checked": false,
+   "detected_at": "2026-12-30T21:07:20.525231+00:00",
+   "liquidity_usd": null,
+   "score": 10,
+   "symbol": "POGA",
+   "tier": "unverified",
+   "token": "99NpxkoEaRKDKsXr67pjR6RBh6W8iguVKFodcpxYpump"
   }
  ],
- "observed": 4832,
+ "observed": 4842,
  "recent": [
   {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -100.0,
-   "price_change_pct": -27.96,
-   "rugged": true,
-   "score": 50,
-   "symbol": "PUMPATHON",
-   "tier": "caution",
-   "token": "2rEkZyeUN8BTdGQZfUAGBWE6WAv73634t2voY8GhhDQL"
-  },
-  {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -26.98,
-   "price_change_pct": -6.56,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": -10.29,
+   "price_change_pct": -9.33,
    "rugged": false,
    "score": 25,
-   "symbol": "GrenCAT",
+   "symbol": "F92652",
    "tier": "unverified",
-   "token": "aQMeqg1ao7BuDkU5fagF4FbsfsQwBp4EwH2ac2Upump"
+   "token": "BFcQMpWWmVAnTioGiF2AGMaP2KNr1jFS3AEY1iVMvJxn"
   },
   {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -28.6,
-   "price_change_pct": -29.09,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": -55.28,
+   "price_change_pct": -40.79,
    "rugged": false,
    "score": 25,
-   "symbol": "CALL",
+   "symbol": "12/29",
    "tier": "low",
-   "token": "97tLqrACSQMefXtkPd4DmqrstHHMzXRd2fyNczDFpump"
+   "token": "63LEuHNurChD8iX9Ap8zk4WNwyReJPoFA5kJRhZqpump"
   },
   {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -57.74,
-   "price_change_pct": -49.49,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": -8.08,
+   "price_change_pct": -4.42,
    "rugged": false,
    "score": 25,
-   "symbol": "PBC",
+   "symbol": "ALINA",
    "tier": "low",
-   "token": "DsT3wD3PuxoRiAdi93VktjbWtn9NPnxSM3vpk4RSpump"
+   "token": "5HjYcWdiusDnaKoP8pun3raAxE9wmi8QLD2rpbHqpump"
   },
   {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -99.71,
-   "price_change_pct": -99.59,
-   "rugged": true,
-   "score": 25,
-   "symbol": "LAMP",
-   "tier": "low",
-   "token": "GBx4p664TwQKKmjhiL8chSDEGayQtdZqprfsmbGqmRiD"
-  },
-  {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -0.77,
-   "price_change_pct": -38.58,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": 39.74,
    "rugged": false,
-   "score": 25,
-   "symbol": "WISPLE",
-   "tier": "low",
-   "token": "4qP3YFLepM9H1bKcNS6ikbCMSE8xwe8BrKWkXsxRFj9v"
+   "score": 10,
+   "symbol": "FLOSSIE",
+   "tier": "unverified",
+   "token": "B7PEqZDeEJtR95HbSVaBtJj594m7fabbG7vaA37urmgZ"
   },
   {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": 21.8,
-   "price_change_pct": 0.0,
-   "rugged": false,
-   "score": 25,
-   "symbol": "Fem",
-   "tier": "low",
-   "token": "2eeKRoimChcvByn27YjLv7mXRispHnthTK231AYhpump"
-  },
-  {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -0.81,
-   "price_change_pct": -0.49,
-   "rugged": false,
-   "score": 25,
-   "symbol": "Stream",
-   "tier": "low",
-   "token": "CvF5PkdUTvztAfsgoXYSbkYe7AKDM5r64t9HWk3hpump"
-  },
-  {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": 257.75,
-   "price_change_pct": 264.63,
-   "rugged": false,
-   "score": 25,
-   "symbol": "DOC",
-   "tier": "low",
-   "token": "Asuenz83KgCNcwBDUJYsFxUqGwTi8BEUMG3ZhnFnYuQk"
-  },
-  {
-   "detected_at": "2026-12-29T19:07:19.016976+00:00",
-   "liquidity_change_pct": -100.0,
-   "price_change_pct": -98.11,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": -98.67,
    "rugged": true,
    "score": 10,
-   "symbol": "FINMOO",
+   "symbol": "SCRVAN",
    "tier": "unverified",
-   "token": "FjyGyruAjgVQApNfzuSCqrZ2G25YHHLaNbEcejWAmoon"
+   "token": "GvWgwvhbru78MsUPzdf6JFu2vnGFaQtpv3NNJgVopump"
   },
   {
-   "detected_at": "2026-12-29T18:07:20.436123+00:00",
-   "liquidity_change_pct": -98.47,
-   "price_change_pct": -97.99,
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": -4.28,
+   "rugged": false,
+   "score": 10,
+   "symbol": "CHUD",
+   "tier": "unverified",
+   "token": "EvSV17vBKVJqYeeP9iUYTxP6xfwtJNVJqoUgpnhPpump"
+  },
+  {
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": -7.54,
+   "rugged": false,
+   "score": 10,
+   "symbol": "TEST",
+   "tier": "unverified",
+   "token": "8TngPsdqaWp2kKYwWRbZmTKwvDM5FDd5HWiZieLhpump"
+  },
+  {
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": 57.04,
+   "rugged": false,
+   "score": 10,
+   "symbol": "Solz",
+   "tier": "unverified",
+   "token": "6rqxh7cyaAQh8SHEnmHd3ACnHuMRdDZBmi9gSjjmpump"
+  },
+  {
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": -3.86,
+   "rugged": false,
+   "score": 10,
+   "symbol": "NOVALUE",
+   "tier": "unverified",
+   "token": "9q5B9dE8T2DVhKwHsGN4Bb2xKKbrgLN5ishZERMsPLkN"
+  },
+  {
+   "detected_at": "2026-12-29T21:07:13.659637+00:00",
+   "liquidity_change_pct": null,
+   "price_change_pct": -19.88,
+   "rugged": false,
+   "score": 10,
+   "symbol": "NOVALUE",
+   "tier": "unverified",
+   "token": "CLVw87rBDpdr6cS69jkg85kDSqTaNenZ86wurTcpqLj1"
+  },
+  {
+   "detected_at": "2026-12-29T20:07:21.064731+00:00",
+   "liquidity_change_pct": -2.31,
+   "price_change_pct": -0.14,
+   "rugged": false,
+   "score": 55,
+   "symbol": "UCHAD",
+   "tier": "caution",
+   "token": "CyxqA3K9ttito73cDXKcTdUp4UxHdSN8bMbVoQ2cpump"
+  },
+  {
+   "detected_at": "2026-12-29T20:07:21.064731+00:00",
+   "liquidity_change_pct": -98.87,
+   "price_change_pct": -98.89,
    "rugged": true,
    "score": 25,
-   "symbol": "2027",
-   "tier": "unverified",
-   "token": "Gc3XgRaN4utiEvXMxcurAe3mt1sS6LUHrixA6g8QS4hb"
-  },
-  {
-   "detected_at": "2026-12-29T18:07:20.436123+00:00",
-   "liquidity_change_pct": -33.34,
-   "price_change_pct": 22.78,
-   "rugged": false,
-   "score": 25,
-   "symbol": "RIDER",
-   "tier": "unverified",
-   "token": "4Pmk4KZ1ZYsrkRgXiqAduSLAshqqBkK5tJtoLvaotEwt"
+   "symbol": "BROTH",
+   "tier": "low",
+   "token": "uqtoE7Mq95W5ve1Pueb38n7Q2VnmGpmkV7U5G7gResa"
   }
  ],
  "since": "2026-12-12T17:53:44.009152+00:00",
@@ -343,11 +343,11 @@
  "tiers": {
   "caution": {
    "enough_data": true,
-   "followed_up": 291,
-   "median_liquidity_change_pct": -35.9,
+   "followed_up": 292,
+   "median_liquidity_change_pct": -35.8,
    "observed": 301,
    "rugged": 66,
-   "rugged_pct": 22.7
+   "rugged_pct": 22.6
   },
   "high": {
    "enough_data": true,
@@ -359,19 +359,19 @@
   },
   "low": {
    "enough_data": true,
-   "followed_up": 3006,
+   "followed_up": 3016,
    "median_liquidity_change_pct": -24.5,
    "observed": 3128,
-   "rugged": 767,
-   "rugged_pct": 25.5
+   "rugged": 771,
+   "rugged_pct": 25.6
   },
   "unverified": {
    "enough_data": true,
-   "followed_up": 1178,
+   "followed_up": 1187,
    "median_liquidity_change_pct": -21.3,
-   "observed": 1326,
-   "rugged": 269,
-   "rugged_pct": 22.8
+   "observed": 1336,
+   "rugged": 270,
+   "rugged_pct": 22.7
   }
  }
 }
