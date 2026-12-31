@@ -17,8 +17,8 @@ from rugscout.telegram import send_message  # noqa: E402
 
 async def main(dry_run: bool) -> int:
     settings = load_settings()
-    if not settings.coingecko_api_key:
-        print("COINGECKO_API_KEY is not set", file=sys.stderr)
+    if not settings.coingecko_ready:
+        print("COINGECKO_API_KEY is not set (or set COINGECKO_BASE_URL to the keyless GeckoTerminal API)", file=sys.stderr)
         return 2
     can_send = bool(settings.telegram_bot_token and settings.telegram_chat_id)
     if not dry_run and not can_send:

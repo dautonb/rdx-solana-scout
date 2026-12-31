@@ -12,7 +12,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
-from .http import GetJSON, http_get_json
+import asyncio
+import time
+
+from .http import GetJSON, UpstreamError, http_get_json
 
 PATHS = {
     "token_info": "/onchain/networks/{network}/tokens/{address}/info",
@@ -22,6 +25,10 @@ PATHS = {
     "megafilter": "/onchain/pools/megafilter",  # Analyst plan or above
     "pool_trades": "/onchain/networks/{network}/pools/{pool}/trades",
 }
+
+# Same onchain endpoints without "/onchain" and without a key (about 10 calls/min per IP, per CoinGecko's docs).
+GECKOTERMINAL_API = "https://api.geckoterminal.com/api/v2"
+KEYED_ONLY = {"top_holders", "megafilter"}  # paid-plan endpoints the keyless API does not serve
 
 GECKOTERMINAL = "https://www.geckoterminal.com"
 COINGECKO_WEB = "https://www.coingecko.com/en/coins"
@@ -319,29 +326,76 @@ class CoinGeckoClient:
         network: str = "solana",
         fetch_json: Optional[GetJSON] = None,
         timeout: float = 15.0,
+        max_calls_per_min: int = 0,
+        retries_on_429: int = 3,
+        sleep=asyncio.sleep,
+        clock=time.monotonic,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.network = network
         self.timeout = timeout
         self._fetch = fetch_json or http_get_json
+        # 0 = no client-side pacing. Set it to stay under the plan's per-minute limit.
+        self._interval = 60.0 / max_calls_per_min if max_calls_per_min > 0 else 0.0
+        self._retries = max(0, retries_on_429)
+        self._sleep = sleep
+        self._clock = clock
+        self._pace_lock = asyncio.Lock()
+        self._next_slot = 0.0
 
     @property
     def is_pro(self) -> bool:
         return "pro-api." in self.base_url
 
+    @property
+    def is_keyless(self) -> bool:
+        """The public GeckoTerminal API: same JSON, no key, no "/onchain" prefix, no paid-plan endpoints."""
+        return "api.geckoterminal.com" in self.base_url
+
+    @property
+    def _onchain(self) -> str:
+        return "" if self.is_keyless else "/onchain"
+
     def _headers(self) -> Dict[str, str]:
         headers = {"accept": "application/json"}
-        if self.api_key:
+        if self.api_key and not self.is_keyless:
             headers["x-cg-pro-api-key" if self.is_pro else "x-cg-demo-api-key"] = self.api_key
         return headers
+
+    async def _pace(self) -> None:
+        if not self._interval:
+            return
+        async with self._pace_lock:
+            now = self._clock()
+            wait = self._next_slot - now
+            self._next_slot = max(now, self._next_slot) + self._interval
+        if wait > 0:
+            await self._sleep(wait)
+
+    async def _call(self, url: str, params: Optional[Dict[str, str]] = None) -> Any:
+        """One GET, paced, retried with backoff on HTTP 429 (every request counts toward the limit, 429s too)."""
+        attempt = 0
+        while True:
+            await self._pace()
+            try:
+                return await self._fetch(url, params=params, headers=self._headers(), timeout=self.timeout)
+            except UpstreamError as exc:
+                if exc.status != 429 or attempt >= self._retries:
+                    raise
+                attempt += 1
+                await self._sleep(min(60.0, 5.0 * 2 ** (attempt - 1)))
 
     async def _get(self, key: str, params: Optional[Dict[str, str]] = None, **path_args: str) -> Any:
         for value in path_args.values():
             if not is_valid_address(value):
                 raise ValueError("invalid Solana address")
+        if self.is_keyless and key in KEYED_ONLY:
+            raise UpstreamError(403, f"{key} needs a paid CoinGecko plan")
         path = PATHS[key].format(network=self.network, **path_args)
-        return await self._fetch(self.base_url + path, params=params, headers=self._headers(), timeout=self.timeout)
+        if self.is_keyless:
+            path = path.replace("/onchain", "", 1)
+        return await self._call(self.base_url + path, params=params)
 
     async def token_info(self, address: str) -> TokenFacts:
         return parse_token_info(await self._get("token_info", address=address), address)
@@ -362,19 +416,19 @@ class CoinGeckoClient:
         allowed = {"day": {1}, "hour": {1, 4, 12}, "minute": {1, 5, 15}}
         if not is_valid_address(pool) or aggregate not in allowed.get(timeframe, set()) or (token and not is_valid_address(token)):
             raise ValueError("invalid OHLCV request")
-        url = f"{self.base_url}/onchain/networks/{self.network}/pools/{pool}/ohlcv/{timeframe}"
+        url = f"{self.base_url}{self._onchain}/networks/{self.network}/pools/{pool}/ohlcv/{timeframe}"
         params = {"aggregate": str(aggregate), "limit": str(max(1, min(limit, 1000))), "currency": "usd"}
         if token:
             params["token"] = token
-        return parse_ohlcv(await self._fetch(url, params=params, headers=self._headers(), timeout=self.timeout))
+        return parse_ohlcv(await self._call(url, params=params))
 
     async def tokens_multi(self, addresses: List[str]) -> Dict[str, Dict[str, Any]]:
         """Name, symbol and USD price for up to 30 tokens in one call."""
         addresses = [a for a in addresses if is_valid_address(a)][:30]
         if not addresses:
             return {}
-        url = f"{self.base_url}/onchain/networks/{self.network}/tokens/multi/{','.join(addresses)}"
-        return parse_tokens_multi(await self._fetch(url, params=None, headers=self._headers(), timeout=self.timeout))
+        url = f"{self.base_url}{self._onchain}/networks/{self.network}/tokens/multi/{','.join(addresses)}"
+        return parse_tokens_multi(await self._call(url))
 
     async def megafilter_new_pools(self, networks: str, extra: Optional[Dict[str, str]] = None) -> List[PoolFacts]:
         params = {"networks": networks, "sort": "pool_created_at_desc", "page": "1"}

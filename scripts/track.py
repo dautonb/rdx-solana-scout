@@ -24,8 +24,8 @@ from rugscout.watch import check_watches  # noqa: E402
 
 async def main(directory: Path, new_limit: int) -> int:
     settings = load_settings()
-    if not settings.coingecko_api_key:
-        print("COINGECKO_API_KEY is not set", file=sys.stderr)
+    if not settings.coingecko_ready:
+        print("COINGECKO_API_KEY is not set (or set COINGECKO_BASE_URL to the keyless GeckoTerminal API)", file=sys.stderr)
         return 2
     repo = os.environ.get("GITHUB_REPOSITORY")
     source = f"https://github.com/{repo}/tree/track-record/track" if repo else None
