@@ -42,6 +42,10 @@ jobs:
         run: python scripts/track.py --dir data/track --new "${{ inputs.new_tokens || '10' }}"
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          # Repository variables (Settings > Secrets and variables > Actions > Variables); empty = old behaviour.
+          COINGECKO_BASE_URL: ${{ vars.COINGECKO_BASE_URL }}
+          CG_MAX_CALLS_PER_MIN: ${{ vars.CG_MAX_CALLS_PER_MIN }}
+          TRACK_MAX_WATCH: ${{ vars.TRACK_MAX_WATCH }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}

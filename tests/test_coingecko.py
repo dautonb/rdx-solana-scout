@@ -127,3 +127,86 @@ def test_ohlcv_request_is_validated_and_shaped():
     assert fake.calls[0][2] == {"aggregate": "4", "limit": "42", "currency": "usd", "token": RUG}
     with pytest.raises(ValueError):
         asyncio.run(client.pool_ohlcv(RUG_POOL, "hour", 5, 42))
+
+
+# --------------------------------------------------------------------------- keyless API, pacing, 429 retry
+from rugscout.http import UpstreamError  # noqa: E402
+from rugscout.track import _error_name  # noqa: E402
+
+
+def test_keyless_geckoterminal_drops_onchain_prefix_and_key():
+    http = FakeHTTP({"/networks/solana/tokens/" + RUG + "/info": token_info(RUG)})
+    client = CoinGeckoClient("ignored-key", "https://api.geckoterminal.com/api/v2", fetch_json=http.get_json)
+    facts = asyncio.run(client.token_info(RUG))
+    assert facts.symbol == "RUG"
+    _, url, _, headers = http.calls[0]
+    assert url == f"https://api.geckoterminal.com/api/v2/networks/solana/tokens/{RUG}/info"
+    assert not any(k.startswith("x-cg-") for k in headers)
+
+
+def test_keyless_refuses_paid_endpoints_without_calling():
+    http = FakeHTTP({})
+    client = CoinGeckoClient("", "https://api.geckoterminal.com/api/v2", fetch_json=http.get_json)
+    with pytest.raises(UpstreamError) as err:
+        asyncio.run(client.top_holders(RUG))
+    assert err.value.status == 403
+    assert http.calls == []
+
+
+def test_429_is_retried_with_backoff_then_succeeds():
+    attempts, slept = [], []
+
+    async def flaky(url, *, params=None, headers=None, timeout=15.0):
+        attempts.append(url)
+        if len(attempts) < 3:
+            raise UpstreamError(429, "Too Many Requests")
+        return token_info(RUG)
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    client = CoinGeckoClient("k", "https://pro-api.coingecko.com/api/v3", fetch_json=flaky, sleep=sleep)
+    assert asyncio.run(client.token_info(RUG)).symbol == "RUG"
+    assert len(attempts) == 3 and slept == [5.0, 10.0]
+
+
+def test_401_is_not_retried():
+    attempts = []
+
+    async def denied(url, **_):
+        attempts.append(url)
+        raise UpstreamError(401, "invalid key")
+
+    async def sleep(_):
+        raise AssertionError("must not sleep")
+
+    client = CoinGeckoClient("k", "https://pro-api.coingecko.com/api/v3", fetch_json=denied, sleep=sleep)
+    with pytest.raises(UpstreamError):
+        asyncio.run(client.token_info(RUG))
+    assert len(attempts) == 1
+
+
+def test_pacing_spaces_calls():
+    now, slept = [0.0], []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    async def ok(url, **_):
+        return token_info(RUG)
+
+    client = CoinGeckoClient("k", "https://pro-api.coingecko.com/api/v3", fetch_json=ok, max_calls_per_min=30,
+                             sleep=sleep, clock=lambda: now[0])
+
+    async def three():
+        for _ in range(3):
+            await client.token_info(RUG)
+
+    asyncio.run(three())
+    assert slept == [pytest.approx(2.0), pytest.approx(2.0)]
+
+
+def test_error_name_keeps_http_status():
+    assert _error_name(UpstreamError(401, "x")) == "UpstreamError:401"
+    assert _error_name(ValueError("x")) == "ValueError"

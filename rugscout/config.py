@@ -75,6 +75,13 @@ class Settings:
     x402_evm_pay_to: str = ""
     x402_base_usdc_name: str = "USD Coin"
     x402_base_usdc_version: str = "2"
+    # Client-side pacing for CoinGecko / GeckoTerminal calls (0 = off).
+    coingecko_max_calls_per_min: int = 0
+
+    @property
+    def coingecko_ready(self) -> bool:
+        """A key, or the keyless GeckoTerminal API (which needs none)."""
+        return bool(self.coingecko_api_key) or "api.geckoterminal.com" in self.coingecko_base_url
 
     @property
     def x402_configured(self) -> bool:
@@ -93,7 +100,8 @@ class Settings:
 def load_settings() -> Settings:
     return Settings(
         coingecko_api_key=_env("COINGECKO_API_KEY"),
-        # Analyst / Lite / Pro keys use the pro host; a Demo key needs https://api.coingecko.com/api/v3
+        # Analyst / Lite / Pro keys use the pro host; a Demo key needs https://api.coingecko.com/api/v3;
+        # https://api.geckoterminal.com/api/v2 is the keyless public API (no top holders, no megafilter).
         coingecko_base_url=_env("COINGECKO_BASE_URL", "https://pro-api.coingecko.com/api/v3"),
         network=_env("CG_NETWORK", "solana"),
         solana_rpc_url=_env("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com"),
@@ -126,6 +134,7 @@ def load_settings() -> Settings:
         x402_evm_pay_to=_env("X402_EVM_PAY_TO"),
         x402_base_usdc_name=_env("X402_BASE_USDC_NAME", "USD Coin"),
         x402_base_usdc_version=_env("X402_BASE_USDC_VERSION", "2"),
+        coingecko_max_calls_per_min=_int("CG_MAX_CALLS_PER_MIN", 0),
     )
 
 

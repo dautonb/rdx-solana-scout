@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import statistics
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -25,7 +26,7 @@ TIERS = ("high", "caution", "low", "unverified")
 MIN_SAMPLE = 10  # below this many follow-ups in a tier, the page says the sample is too small
 ALERT_DROP_PCT = -50.0  # liquidity down this much since detection, before the follow-up = rug in progress
 MIN_WATCH_LIQUIDITY = 1_000.0  # pools smaller than this are too noisy to alert on
-MAX_WATCH = 150  # tokens re-checked per run (newest first)
+MAX_WATCH = int(os.environ.get("TRACK_MAX_WATCH") or 150)  # tokens re-checked per run (newest first); lower it on a small plan
 Alert = Callable[[Dict[str, Any]], Awaitable[None]]
 
 
@@ -166,6 +167,12 @@ def summarize(
     }
 
 
+def _error_name(exc: BaseException) -> str:
+    """"UpstreamError:401" rather than "UpstreamError", so summary.json says whether it was the key, the quota or an outage."""
+    status = getattr(exc, "status", None)
+    return f"{type(exc).__name__}:{status}" if status else type(exc).__name__
+
+
 async def run_track(
     scout: RugScout,
     directory: Path,
@@ -244,7 +251,7 @@ async def run_track(
         fresh = [observation(r, now) for r in report["results"] if r["token"] not in seen][:new_limit]
     except Exception as exc:  # CoinGecko down: still write the follow-ups and summary
         fresh = []
-        errors.append(type(exc).__name__)
+        errors.append(_error_name(exc))
     _append_jsonl(obs_path, fresh)
 
     summary = summarize(observations + fresh, outcomes + new_outcomes, now, source_url, alerts + new_alerts)

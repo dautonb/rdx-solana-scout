@@ -58,7 +58,10 @@ class RugScout:
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.settings = settings
-        self.cg = cg or CoinGeckoClient(settings.coingecko_api_key, settings.coingecko_base_url, settings.network, fetch_json=get_json)
+        self.cg = cg or CoinGeckoClient(
+            settings.coingecko_api_key, settings.coingecko_base_url, settings.network, fetch_json=get_json,
+            max_calls_per_min=settings.coingecko_max_calls_per_min,
+        )
         self._post = post_json
         self._get_json = get_json
         self.claims = claims or ClaimStore(settings.redis_rest_url, settings.redis_rest_token, post_json=post_json)
