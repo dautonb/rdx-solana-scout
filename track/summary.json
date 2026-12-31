@@ -132,14 +132,16 @@
  },
  "first_follow_up_at": "2026-12-13T17:53:44.009152+00:00",
  "followed_up": 4716,
- "generated_at": "2026-12-31T11:07:10.964747+00:00",
+ "generated_at": "2026-12-31T12:07:34.443969+00:00",
  "last_run": {
-  "alerts": 2,
-  "due": 10,
-  "errors": [],
-  "followed_up": 10,
-  "new": 10,
-  "watched": 107
+  "alerts": 0,
+  "due": 28,
+  "errors": [
+   "UpstreamError"
+  ],
+  "followed_up": 0,
+  "new": 0,
+  "watched": 103
  },
  "latest": [
   {
