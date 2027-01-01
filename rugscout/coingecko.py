@@ -28,7 +28,7 @@ PATHS = {
 
 # Same onchain endpoints without "/onchain" and without a key (about 10 calls/min per IP, per CoinGecko's docs).
 GECKOTERMINAL_API = "https://api.geckoterminal.com/api/v2"
-KEYED_ONLY = {"top_holders", "megafilter"}  # paid-plan endpoints the keyless API does not serve
+PAID_ONLY = {"top_holders", "megafilter"}  # not served by the keyless API or on a Demo key
 
 GECKOTERMINAL = "https://www.geckoterminal.com"
 COINGECKO_WEB = "https://www.coingecko.com/en/coins"
@@ -390,7 +390,7 @@ class CoinGeckoClient:
         for value in path_args.values():
             if not is_valid_address(value):
                 raise ValueError("invalid Solana address")
-        if self.is_keyless and key in KEYED_ONLY:
+        if not self.is_pro and key in PAID_ONLY:
             raise UpstreamError(403, f"{key} needs a paid CoinGecko plan")
         path = PATHS[key].format(network=self.network, **path_args)
         if self.is_keyless:

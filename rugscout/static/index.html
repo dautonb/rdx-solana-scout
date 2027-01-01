@@ -245,10 +245,10 @@
     <form id="form" autocomplete="off">
       <input id="token" name="token" placeholder="Solana token mint address" spellcheck="false" aria-label="Solana token mint address">
       <button class="primary" id="scanBtn" type="submit">Scan</button>
-      <button class="deep" id="deepBtn" type="button" title="Who is selling right now, top 10 holders, every pool">🔓 Deep scan · 0.02 USDC</button>
+      <button class="deep" id="deepBtn" type="button" title="Who is selling right now, every pool">🔓 Deep scan · 0.02 USDC</button>
       <button id="scoutBtn" type="button" title="Scan the newest Solana pools">Scout new pools</button>
     </form>
-    <p class="paynote" id="payNote">Scan is free. <b>Deep scan</b> (<span class="price-text">0.02</span> USDC, paid on Solana from your wallet) adds who is selling right now, the top 10 holders and every pool.</p>
+    <p class="paynote" id="payNote">Scan is free. <b>Deep scan</b> (<span class="price-text">0.02</span> USDC, paid on Solana from your wallet) adds who is selling right now and every pool.</p>
     <div class="row" aria-label="Examples">
       <span class="try">Try</span>
       <button class="chip" type="button" data-token="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
@@ -292,7 +292,6 @@
       <div class="lockhead"><b>🔒 Deep scan</b><span class="price"><span class="price-text">0.02</span> USDC</span></div>
       <ul class="locked">
         <li><span>📉</span><div><b>Who is selling right now</b><span>Top sellers in the top pool's recent trades, the creator wallet flagged, buy vs sell pressure</span></div></li>
-        <li><span>👥</span><div><b>Top 10 holders</b><span>Each wallet with its share of supply and label, the creator flagged</span></div></li>
         <li><span>🏊</span><div><b>Every pool</b><span>DEX, liquidity, 24h volume and age of each pool</span></div></li>
       </ul>
       <div class="skel" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -306,8 +305,10 @@
       <div id="pressureText"></div>
       <div class="pressure" id="pressureBar"></div>
       <table><thead><tr><th>Top sellers</th><th style="text-align:right">Sold</th><th style="text-align:right">Trades</th><th style="text-align:right">Share of sells</th></tr></thead><tbody id="sellerRows"></tbody></table>
+      <div id="holderBox" hidden>
       <h4>Top 10 holders</h4>
       <table><thead><tr><th>#</th><th>Wallet</th><th style="text-align:right">Supply</th></tr></thead><tbody id="holderRows"></tbody></table>
+      </div>
       <h4>Every pool</h4>
       <table><thead><tr><th>Pool</th><th>DEX</th><th style="text-align:right">Liquidity</th><th style="text-align:right">24h volume</th><th style="text-align:right">Age</th></tr></thead><tbody id="poolRows"></tbody></table>
       <div class="note" id="deepNote"></div>
@@ -329,7 +330,7 @@
     </div>
     <div>
       <h2>Deep scan</h2>
-      <p><span class="price"><span class="price-text">0.02</span> USDC</span> paid on Solana from your wallet: who is selling right now, the top 10 holders and every pool.</p>
+      <p><span class="price"><span class="price-text">0.02</span> USDC</span> paid on Solana from your wallet: who is selling right now, the top sellers and every pool.</p>
     </div>
     <div>
       <h2>Telegram alerts</h2>
@@ -422,7 +423,7 @@
         <h3>Tools</h3>
         <ul>
           <li><code>scan_token</code>: free scan with a source link for every check</li>
-          <li><code>deep_scan_token</code>: 0.02 USDC, who is selling, top holders, every pool</li>
+          <li><code>deep_scan_token</code>: 0.02 USDC, who is selling, top sellers, every pool</li>
           <li><code>scout_new_pools</code>, <code>track_record</code>, <code>solana_priority_fee</code></li>
         </ul>
         <p class="note">Deep scan: call it once without <code>payment</code> to get the options (x402 in USDC on Solana or Base, or a Solana memo transfer), pay with your agent's x402 wallet, then call again with <code>payment</code>. Your agent should ask you before it pays.</p>
@@ -596,7 +597,8 @@ function renderDeep(r) {
     tr.append(el("td", String(h.rank)), who, numCell(h.pct == null ? "–" : h.pct.toFixed(2) + "%"));
     holders.append(tr);
   }
-  if (!d.top_holders) { const tr = el("tr"); tr.append(el("td", "Top holders unavailable (needs a CoinGecko Analyst key).")); holders.append(tr); }
+  $("holderBox").hidden = !(d.top_holders || []).length;  // only served on a paid CoinGecko plan
+  const missing = d.unavailable.filter(name => name !== "top_holders");
 
   const pools = $("poolRows"); pools.replaceChildren();
   for (const p of d.pools || []) {
@@ -604,8 +606,8 @@ function renderDeep(r) {
     tr.append(name, el("td", p.dex || "–"), numCell(usd(p.liquidity_usd)), numCell(usd(p.volume_24h_usd)), numCell(ageText(p.age_hours)));
     pools.append(tr);
   }
-  const dn = $("deepNote"); dn.replaceChildren(document.createTextNode((sp ? `Sell pressure from ${sp.window}. ` : "") + "Trades, holders and pools: "), attribution("gt"),
-    document.createTextNode(d.unavailable.length ? `. Unavailable: ${d.unavailable.join(", ")}.` : "."));
+  const dn = $("deepNote"); dn.replaceChildren(document.createTextNode((sp ? `Sell pressure from ${sp.window}. ` : "") + "Trades and pools: "), attribution("gt"),
+    document.createTextNode(missing.length ? `. Unavailable: ${missing.join(", ")}.` : "."));
   $("deep").hidden = false;
 }
 
@@ -922,7 +924,8 @@ async function loadTrack() {
     renderTape(t);
     const since = t.since ? new Date(t.since).toUTCString().slice(5, 22) + " UTC" : "–";
     const firstCheck = t.first_follow_up_at ? new Date(t.first_follow_up_at).toISOString().slice(5, 16).replace("T", " ") + " UTC" : "–";
-    $("trackSub").textContent = `Every hour Rug-Scout scores the newest Solana tokens, then checks each one again ${t.definition.follow_up_hours}h later. Since ${since}: ${t.observed} tokens scored, ${t.followed_up} checked.`
+    const gap = t.definition.every_hours || 1, every = gap === 1 ? "Every hour" : `Every ${gap} hours`;
+    $("trackSub").textContent = `${every} Rug-Scout scores the newest Solana tokens, then checks each one again ${t.definition.follow_up_hours}h later. Since ${since}: ${t.observed} tokens scored, ${t.followed_up} checked.`
       + (t.followed_up ? "" : ` Collecting: the first 24h checks land from ${firstCheck}. Nothing here is sample data.`);
     const latest = $("trackLatest"); latest.replaceChildren();
     for (const o of t.latest || []) {
@@ -966,7 +969,7 @@ async function loadTrack() {
       $("alerts").hidden = false;
     }
     const note = $("trackNote"); note.replaceChildren(document.createTextNode(`Rugged = ${t.definition.rugged}. `), attribution("gt"), document.createTextNode(". "));
-    if (t.source_url) note.append(link(t.source_url, "Raw data, committed hourly"));
+    if (t.source_url) note.append(link(t.source_url, "Raw data, committed after every run"));
     $("track").hidden = false;
   } catch { /* the page works without it */ }
 }

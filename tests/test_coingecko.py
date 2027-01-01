@@ -144,9 +144,10 @@ def test_keyless_geckoterminal_drops_onchain_prefix_and_key():
     assert not any(k.startswith("x-cg-") for k in headers)
 
 
-def test_keyless_refuses_paid_endpoints_without_calling():
+@pytest.mark.parametrize("key,base", [("", "https://api.geckoterminal.com/api/v2"), ("demo", "https://api.coingecko.com/api/v3")])
+def test_keyless_and_demo_refuse_paid_endpoints_without_calling(key, base):
     http = FakeHTTP({})
-    client = CoinGeckoClient("", "https://api.geckoterminal.com/api/v2", fetch_json=http.get_json)
+    client = CoinGeckoClient(key, base, fetch_json=http.get_json)
     with pytest.raises(UpstreamError) as err:
         asyncio.run(client.top_holders(RUG))
     assert err.value.status == 403

@@ -7,7 +7,7 @@ from helpers import CLEAN, RUG, RUG_POOL, FakeHTTP, pool, pools, settings, token
 from rugscout.app import create_app
 from rugscout.coingecko import parse_pools
 from rugscout.service import RugScout
-from rugscout.track import outcome, run_track, summarize
+from rugscout.track import outcome, run_track, summarize, too_soon
 from test_app import call
 
 T0 = datetime(2026, 12, 12, 10, 7, tzinfo=timezone.utc)
@@ -151,3 +151,16 @@ def test_summary_shows_latest_calls_before_any_follow_up():
     assert [o["token"] for o in s["latest"]] == ["B" * 44, "A" * 44] and s["latest"][0]["checked"] is False
     assert s["first_follow_up_at"] == (T0 - timedelta(hours=2) + timedelta(hours=24)).isoformat()
     assert s["tiers"]["high"]["rugged_pct"] is None  # shown as "pending", never invented
+
+
+def test_runs_too_close_together_are_skipped(tmp_path):
+    def last(hours_ago, errors=()):
+        (tmp_path / "summary.json").write_text(json.dumps(
+            {"generated_at": (T0 - timedelta(hours=hours_ago)).isoformat(), "last_run": {"errors": list(errors)}}))
+        return too_soon(tmp_path, T0, every_hours=6)
+
+    assert too_soon(tmp_path, T0, every_hours=6) is False  # first run ever
+    assert last(1) is True and last(5) is True
+    assert last(5.9) is False and last(7) is False
+    assert last(1, ["UpstreamError:429"]) is False  # CoinGecko refused the last run: try again
+    assert last(1, ["alert:ConnectError"]) is True  # a failed Telegram post is not a reason to spend credits

@@ -65,7 +65,7 @@ class RugScoutClient:
         return (await self._request("GET", self.api_url + "/v1/scan", params={"token": token}))[1]
 
     async def deep_scan(self, token: str, payment_signature: Optional[str] = None) -> Dict[str, Any]:
-        """Paid tier: sell pressure, top holders, every pool."""
+        """Paid tier: sell pressure, top sellers, every pool."""
         return await self._paid("/v1/deep-scan", {"token": token}, {"token": token}, payment_signature)
 
     async def new_pools(self, limit: int = 5, payment_signature: Optional[str] = None) -> Dict[str, Any]:

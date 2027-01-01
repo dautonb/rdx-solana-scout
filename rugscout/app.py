@@ -237,7 +237,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         if settings.x402_configured:
             accepted = await x402.accepts(settings, facilitator, subject)
             if accepted:
-                required = x402.payment_required(resource, "Rug-Scout Deep scan: sell pressure, top 10 holders, every pool", accepted, error)
+                required = x402.payment_required(resource, "Rug-Scout Deep scan: sell pressure, top sellers, every pool", accepted, error)
                 body["x402"] = required
                 headers["PAYMENT-REQUIRED"] = x402.b64json(required)
         return JSONResponse(body, status_code=status, headers=headers)
@@ -273,7 +273,7 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
         return JSONResponse(result, headers={"X-Access": "paid", "PAYMENT-RESPONSE": x402.b64json(settled), "Cache-Control": "no-store"})
 
     async def deep_scan(request: Request) -> Response:
-        """Paid tier, always (Judge Mode does not unlock it): the scan plus sell pressure, top holders and every pool.
+        """Paid tier, always (Judge Mode does not unlock it): the scan plus sell pressure, top sellers and every pool.
         Pays with x402 v2 (PAYMENT-SIGNATURE, Solana or Base USDC via the CDP facilitator) or a Solana USDC memo payment."""
         token = request.query_params.get("token", "").strip()
         if not is_valid_address(token):
@@ -461,8 +461,8 @@ def create_app(settings: Optional[Settings] = None, scout: Optional[RugScout] = 
             Tool("scan_token", "Free rug-risk scan of a Solana token: 0-100 score, tier, each risk with its CoinGecko source link.",
                  {"type": "object", "properties": {"token": mint}, "required": ["token"]}, lambda a: mcp_scan(a, client)),
             Tool("deep_scan_token",
-                 "Paid deep scan (0.02 USDC): who is selling right now (top sellers, creator flagged, buy/sell pressure), the top 10 "
-                 "holders and every pool. Call without payment to get the x402 (Solana or Base USDC) and Solana memo payment "
+                 "Paid deep scan (0.02 USDC): who is selling right now (top sellers, creator flagged, buy/sell pressure) "
+                 "and every pool. Call without payment to get the x402 (Solana or Base USDC) and Solana memo payment "
                  "options, then call again with payment = base64 x402 PAYMENT-SIGNATURE value or a Solana transaction signature.",
                  {"type": "object", "properties": {"token": mint, "payment": {"type": "string", "description": "x402 PAYMENT-SIGNATURE (base64) or Solana tx signature"}},
                   "required": ["token"]}, lambda a: mcp_deep_scan(a, base)),

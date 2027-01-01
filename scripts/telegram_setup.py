@@ -74,7 +74,7 @@ def main() -> int:
     print(f"  TELEGRAM_WEBHOOK_SECRET  = {secret}" + ("   <- newly created, copy it now" if created else ""))
     print(f"  TELEGRAM_BOT_USERNAME    = {username}")
     print("  UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN = from your Upstash database")
-    print("Add TELEGRAM_BOT_TOKEN and the two UPSTASH values as GitHub repository secrets too (hourly alerts).")
+    print("Add TELEGRAM_BOT_TOKEN and the two UPSTASH values as GitHub repository secrets too (for the alerts).")
     return 0 if hook.get("ok") else 1
 
 

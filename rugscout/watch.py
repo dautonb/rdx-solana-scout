@@ -1,4 +1,4 @@
-"""Personal Telegram watches: a user asks to watch a token; the hourly run tells them if its liquidity is pulled
+"""Personal Telegram watches: a user asks to watch a token; the tracker run tells them if its liquidity is pulled
 (down 50%+ since they subscribed) or the creator wallet dumps into the top pool ($1,000+ since they subscribed).
 Each watch fires once and lasts 7 days."""
 
@@ -97,7 +97,7 @@ def _ts(value: Any) -> Optional[datetime]:
 
 
 async def check_watches(scout, kv: KV, send: Send, now: Optional[datetime] = None) -> Dict[str, int]:
-    """Run hourly. Fetches each watched token's pools once (and its top pool's trades when a creator is known)."""
+    """Called by each tracker run. Fetches each watched token's pools once (and its top pool's trades when a creator is known)."""
     now = now or datetime.now(timezone.utc)
     stats = {"tokens": 0, "alerts": 0, "errors": 0}
     for mint in (await kv.smembers(WATCHED))[:MAX_TOKENS_PER_RUN]:
