@@ -131,91 +131,91 @@
   "universe": "newest Solana pools from CoinGecko (megafilter, else new_pools), base tokens, quote assets skipped"
  },
  "first_follow_up_at": "2026-12-13T17:53:44.009152+00:00",
- "followed_up": 5001,
- "generated_at": "2027-01-01T12:07:10.930791+00:00",
+ "followed_up": 5002,
+ "generated_at": "2027-01-01T12:36:19.145137+00:00",
  "last_run": {
-  "alerts": 4,
-  "due": 6,
+  "alerts": 0,
+  "due": 1,
   "errors": [],
-  "followed_up": 5,
-  "new": 5,
-  "watched": 44
+  "followed_up": 1,
+  "new": 9,
+  "watched": 43
  },
  "latest": [
   {
    "checked": false,
-   "detected_at": "2027-01-01T12:07:10.930791+00:00",
-   "liquidity_usd": 1046.1911,
-   "score": 55,
-   "symbol": "WEIN",
-   "tier": "caution",
-   "token": "8XLcvVLPsp52Cbv5jfWaUKum3a1EHEnkMkg9J5bszdhD"
-  },
-  {
-   "checked": false,
-   "detected_at": "2027-01-01T12:07:10.930791+00:00",
-   "liquidity_usd": 1640.5577,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 16548.5412,
    "score": 25,
-   "symbol": "Milan",
-   "tier": "low",
-   "token": "2f6wpCjAvSHy3Ji431iNVXtQDYp6QBz32Kicw3yGpump"
+   "symbol": "DIABLO",
+   "tier": "unverified",
+   "token": "9pTiQGVoBcNBzRMUJsTvkVKgt9YANguQXjA6eDDRw2qe"
   },
   {
    "checked": false,
-   "detected_at": "2027-01-01T12:07:10.930791+00:00",
-   "liquidity_usd": 1458.7096,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 595.7328,
    "score": 25,
-   "symbol": "DOOB",
-   "tier": "low",
-   "token": "7SzFFpoSDPQ96seQutXKzKG3H88aBAWnidmZf49Xpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2027-01-01T12:07:10.930791+00:00",
-   "liquidity_usd": null,
-   "score": 10,
-   "symbol": "Opium",
+   "symbol": "PriStyle",
    "tier": "unverified",
-   "token": "EeTokzkvmqUTio4Z6CcNDFNpuhq5tG9y3AZqvMRopump"
+   "token": "8ug4SGLGAQVvfDsXfUkUkryNvqZAVR7RTwHMwVUMpump"
   },
   {
    "checked": false,
-   "detected_at": "2027-01-01T12:07:10.930791+00:00",
-   "liquidity_usd": null,
-   "score": 0,
-   "symbol": "DINGTOON",
-   "tier": "unverified",
-   "token": "2UrPCqAcqnB1qx8KN2tXrxG2HWJLaFRhQ2V47FSGpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2027-01-01T11:07:12.303045+00:00",
-   "liquidity_usd": 8.9494,
-   "score": 35,
-   "symbol": "NCR",
-   "tier": "caution",
-   "token": "HwGrWBTDFYgkCWB7E7hqKo1DPRuWH8etghgdPB2Wpump"
-  },
-  {
-   "checked": false,
-   "detected_at": "2027-01-01T11:07:12.303045+00:00",
-   "liquidity_usd": 1479.1513,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 4697.5209,
    "score": 25,
-   "symbol": "FEE",
+   "symbol": "BUY",
    "tier": "unverified",
-   "token": "D1BQbTT6aP3pYuePrFbZNautzyDeNSnPrb8s3hGHmFee"
+   "token": "52tBx8n8SizcXdXw74P9nuttWS1k9gTMzTiNykv3nzMi"
   },
   {
    "checked": false,
-   "detected_at": "2027-01-01T11:07:12.303045+00:00",
-   "liquidity_usd": 715.432,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 2173.7824,
    "score": 25,
-   "symbol": "FOMOCAT",
+   "symbol": "Playbooks",
    "tier": "unverified",
-   "token": "DkwjXoLxyA7pgZnEy7wHbUDxJ7HYRfBQpm19L2supump"
+   "token": "EWqkXAEiThuxCy4XTweoeBi1F1UmsjCQ9Q2VXXe2pump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 1263.8183,
+   "score": 25,
+   "symbol": "aerhherahe",
+   "tier": "unverified",
+   "token": "DHJoWttcqwJzNMAwM7tkBNoMdHB44rmntnoBBShQpump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 2080.76382176257,
+   "score": 25,
+   "symbol": "song",
+   "tier": "unverified",
+   "token": "HtTBQCXNwbKgdKFduBM73WUhQQBE5w8c5VkmPLK3pump"
+  },
+  {
+   "checked": false,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 190.1337,
+   "score": 25,
+   "symbol": "FOXV",
+   "tier": "unverified",
+   "token": "AgK9gnSFofMxL9xu3eAsNBg3cYqkTMGFssYVdZicFLmV"
+  },
+  {
+   "checked": false,
+   "detected_at": "2027-01-01T12:36:19.145137+00:00",
+   "liquidity_usd": 1878.1715,
+   "score": 25,
+   "symbol": "BetOnBlak",
+   "tier": "unverified",
+   "token": "6RxAtNhXVFLqQaQ5kaLfnYsQjxj8ViFCDHjqC5xWpump"
   }
  ],
- "observed": 5091,
+ "observed": 5100,
  "recent": [
   {
    "detected_at": "2026-12-31T11:07:10.964747+00:00",
@@ -256,6 +256,16 @@
    "symbol": "TIGER",
    "tier": "low",
    "token": "HnxC1YxfJS8WzRBLyTgWdKKkT6Se7beXfyxdJWrkweTD"
+  },
+  {
+   "detected_at": "2026-12-31T11:07:10.964747+00:00",
+   "liquidity_change_pct": -98.19,
+   "price_change_pct": -98.4,
+   "rugged": true,
+   "score": 25,
+   "symbol": "ROBLOX",
+   "tier": "low",
+   "token": "DBonEajp2cAiiokKGHjDePpT4rEm1RZAzhPmpNenpump"
   },
   {
    "detected_at": "2026-12-31T11:07:10.964747+00:00",
@@ -326,16 +336,6 @@
    "symbol": "LAMB",
    "tier": "unverified",
    "token": "CUu7cFs5vfE1zUsDXwEjTQaDJn1bsLGZnJw8cSzQt6fF"
-  },
-  {
-   "detected_at": "2026-12-31T10:07:16.866835+00:00",
-   "liquidity_change_pct": -21.94,
-   "price_change_pct": -38.46,
-   "rugged": false,
-   "score": 25,
-   "symbol": "Santa Claus",
-   "tier": "unverified",
-   "token": "4W9MegNezsS7NWvcYfhKymnVPuTcTLvd9p5ViW8Xpump"
   }
  ],
  "since": "2026-12-12T17:53:44.009152+00:00",
@@ -359,17 +359,17 @@
   },
   "low": {
    "enough_data": true,
-   "followed_up": 3209,
+   "followed_up": 3210,
    "median_liquidity_change_pct": -25.8,
-   "observed": 3228,
-   "rugged": 848,
+   "observed": 3229,
+   "rugged": 849,
    "rugged_pct": 26.4
   },
   "unverified": {
    "enough_data": true,
    "followed_up": 1406,
    "median_liquidity_change_pct": -21.1,
-   "observed": 1467,
+   "observed": 1475,
    "rugged": 321,
    "rugged_pct": 22.8
   }
