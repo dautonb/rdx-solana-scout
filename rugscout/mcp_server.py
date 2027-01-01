@@ -93,7 +93,7 @@ def create_server(client: RugScoutClient):
     @server.tool()
     async def deep_scan_token(token: str, payment_signature: Optional[str] = None) -> Dict[str, Any]:
         """Paid deep scan (0.02 USDC on Solana): the scan plus who is selling right now (top sellers, creator sales,
-        buy/sell pressure), the top 10 holders and every pool. Pays automatically if a payer wallet is configured;
+        buy/sell pressure) and every pool. Pays automatically if a payer wallet is configured;
         otherwise returns payment instructions, and you can call again with payment_signature after paying."""
         return compact_scan(await client.deep_scan(token.strip(), payment_signature))
 

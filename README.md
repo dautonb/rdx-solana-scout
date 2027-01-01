@@ -1,6 +1,6 @@
 # Rug-Scout: check a Solana token before you buy it
 
-Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGecko onchain data. Every number links to the GeckoTerminal page it came from. It watches new pools every hour, alerts on Telegram when liquidity is pulled, sells a paid Deep scan for **0.02 USDC on Solana** (or via x402 on Solana or Base), and works as a **remote MCP server** that any AI agent can call.
+Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGecko onchain data. Every number links to the GeckoTerminal page it came from. It watches new pools every 6 hours, alerts on Telegram when liquidity is pulled, sells a paid Deep scan for **0.02 USDC on Solana** (or via x402 on Solana or Base), and works as a **remote MCP server** that any AI agent can call.
 
 | | |
 |---|---|
@@ -19,14 +19,14 @@ Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGe
 | ![Home page with the live ticker of the agent's latest calls](docs/screenshots/home.png) | ![A free scan: score, nine checks with source links, holders, price chart](docs/screenshots/scan.png) |
 | Home: the agent's latest calls and rug alerts run along the top | Free scan: every check links to its GeckoTerminal source |
 | ![A paid Deep scan with the on-chain receipt and the creator flagged among sellers](docs/screenshots/deep-scan.png) | ![An AI agent using Rug-Scout through MCP](docs/screenshots/agent.png) |
-| Deep scan, paid in USDC on Solana: who is selling, top holders, every pool | An AI agent calling Rug-Scout's MCP tools |
+| Deep scan, paid in USDC on Solana: who is selling, top sellers, every pool | An AI agent calling Rug-Scout's MCP tools |
 
 ## What it does
 
 | | |
 |---|---|
 | **Scan** (free) | `GET /v1/scan?token=<mint>`: nine checks, a 0–100 score, a tier, a memo, holder distribution, a price chart, the deepest pool, and the current Solana priority-fee level for that pool. |
-| **Deep scan** (0.02 USDC) | `GET /v1/deep-scan?token=<mint>`: the scan plus **who is selling right now** (buy/sell pressure and the top sellers in the top pool's recent trades, creator wallet flagged), the **top 10 holders** (creator flagged) and **every pool** with its liquidity, volume and age. |
+| **Deep scan** (0.02 USDC) | `GET /v1/deep-scan?token=<mint>`: the scan plus **who is selling right now** (buy/sell pressure and the top sellers in the top pool's recent trades, creator wallet flagged) and **every pool** with its liquidity, volume and age. On a paid CoinGecko plan it also lists the top 10 holder wallets. |
 | **Scout** | `GET /v1/new-pools?limit=5`: newest Solana pools (megafilter, falling back to `new_pools`), quote assets skipped, each base token scanned, riskiest first. |
 | **Brief** | A GitHub Actions cron runs `scripts/brief.py` twice a day and posts the scouted tokens to Telegram, each with its top reasons and a GeckoTerminal link. Tokens already reported in the last 48 h are skipped. |
 | **Wallet** | **Connect wallet** (Phantom, Solflare or Backpack) lists the wallet's SPL tokens with CoinGecko names and USD values, each with a one-click rug scan: a check of what you already hold. |
@@ -36,7 +36,7 @@ Rug-Scout is an AI agent that scores Solana tokens for rug-pull risk from CoinGe
 
 CoinGecko's onchain (GeckoTerminal) API is the source of every risk signal. Rug-Scout reads a token's security facts, holders, pools, trades and candles, scores them, and links each figure back to its page. The page shows CoinGecko attribution next to each data set, as the attribution guide asks.
 
-All under `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` header (a Demo key works with `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3`).
+Built to run on a **Demo key**: `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3` with the `x-cg-demo-api-key` header. On the pro host (`https://pro-api.coingecko.com/api/v3`, the default) it sends `x-cg-pro-api-key` and also uses the two Analyst endpoints below; on a Demo key it skips them without calling.
 
 | Endpoint | Used for | Plan |
 |---|---|---|
@@ -107,20 +107,20 @@ curl "http://localhost:8000/v1/scan?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1
 
 ## Track record: does the score predict rugs?
 
-A score is only worth something if it predicts what happens next. Every hour, `.github/workflows/track.yml`:
+A score is only worth something if it predicts what happens next. Every 6 hours (every hour during December 2026), `.github/workflows/track.yml`:
 
 1. scores the 10 newest Solana tokens from CoinGecko (megafilter, else `new_pools`) and records score, tier, liquidity and price;
-2. looks again at every token first scored 24 hours earlier (`/tokens/{address}/pools`) and records the change;
+2. looks again at every token first scored at least 24 hours earlier (`/tokens/{address}/pools`) and records the change;
 3. counts, per tier, how many tokens were **rugged**: total liquidity or price down 90% or more;
 4. commits the data to the **`track-record` branch** (`track/observations.jsonl`, `track/outcomes.jsonl`, `track/summary.json`).
 
-The files are append-only and every hourly commit is in the branch history, so anyone can audit the numbers. The web page shows the summary (`GET /v1/track-record`) with the sample size next to every rate; tiers with fewer than 10 follow-ups are marked as a small sample. On Vercel the summary URL is derived from the repository automatically; elsewhere set `TRACK_RECORD_URL`.
+The files are append-only and every run's commit is in the branch history, so anyone can audit the numbers. The web page shows the summary (`GET /v1/track-record`) with the sample size next to every rate; tiers with fewer than 10 follow-ups are marked as a small sample. On Vercel the summary URL is derived from the repository automatically; elsewhere set `TRACK_RECORD_URL`.
 
 Setup: add the `COINGECKO_API_KEY` repository secret, then run *Rug-Scout track record* once from the Actions tab (its `new_tokens` input scores up to 25 tokens in one run). Until the first 24-hour checks come in, the page says the data is still being collected; it never shows sample numbers. The `track-record` branch is created on the first run; `vercel.json` stops Vercel from deploying it.
 
 ## Live rug watch
 
-Inside the same hourly run, every token scored in the last 24 hours (with at least $1,000 of liquidity) is checked again. When its liquidity has fallen 50% or more since Rug-Scout first saw it, the tracker:
+Inside the same run, the newest tokens scored in the last 24 hours (with at least $1,000 of liquidity; 10 per run on the Demo key, set by `TRACK_MAX_WATCH`) are checked again. When its liquidity has fallen 50% or more since Rug-Scout first saw it, the tracker:
 
 - posts **🚨 Rug in progress** to the Telegram channel (repository secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), with the drop, the hours since detection and the score it had at detection;
 - appends the alert, with its timestamp, to `track/alerts.jsonl` on the `track-record` branch, so anyone can check that the alert came before the token was fully drained;
@@ -135,7 +135,7 @@ Every scan result has **🔔 Alert me on Telegram**. It opens the Rug-Scout bot 
 - the token's liquidity falls **50% or more** since they started watching (the watch then ends), or
 - the **creator wallet sells $1,000+** into the top pool after they started watching.
 
-The header's **Telegram alerts** button opens the bot; with a wallet connected it offers **Watch every token in my wallet**, which watches the wallet's largest priced holdings in one tap. The bot also answers `/scan <mint>` (free scan), `/watch <mint>`, `/watchwallet <wallet>`, `/unwatch <mint>` and `/list` (up to 10 watches per user). Watches are stored in Upstash Redis and checked by the hourly run, alongside the public *Rug in progress* channel alerts.
+The header's **Telegram alerts** button opens the bot; with a wallet connected it offers **Watch every token in my wallet**, which watches the wallet's largest priced holdings in one tap. The bot also answers `/scan <mint>` (free scan), `/watch <mint>`, `/watchwallet <wallet>`, `/unwatch <mint>` and `/list` (up to 10 watches per user). Watches are stored in Upstash Redis and checked by the same run (every 6 hours), alongside the public *Rug in progress* channel alerts.
 
 Setup (once): create a bot with @BotFather, then
 
@@ -196,7 +196,7 @@ The server holds no wallet: the calling agent pays with its own x402 client. The
 | Tool | |
 |---|---|
 | `scan_token(token)` | free: score, tier, each risk with its CoinGecko source link |
-| `deep_scan_token(token, payment_signature?)` | paid: plus who is selling, top holders, every pool |
+| `deep_scan_token(token, payment_signature?)` | paid: plus who is selling, top sellers, every pool |
 | `scout_new_pools(limit?, payment_signature?)` | newest Solana pools, riskiest first |
 | `track_record()` | how past calls turned out, and live alerts |
 | `spending()` | payer wallet, USDC spent, budget, payments with explorer links |
@@ -252,11 +252,11 @@ Tiers: **0–30 low**, **31–60 caution**, **61+ high**. Thresholds are heurist
 | `GET /` | free | the web page |
 | `GET /health` | free | version, Judge Mode, payment config (no secrets) |
 | `GET /v1/scan?token=&congestion=1` | free (30/min per client) | `congestion=0` skips the priority-fee lookup |
-| `GET /v1/deep-scan?token=` | paid (or `X-Judge-Token`) | sell pressure, top sellers, top 10 holders, every pool |
+| `GET /v1/deep-scan?token=` | paid (or `X-Judge-Token`) | sell pressure, top sellers, every pool |
 | `GET /v1/new-pools?limit=5` | free in Judge Mode, else paid | `limit` 1–10; memo `rugscout:new-pools` |
 | `GET /v1/pay/info?token=` | free | payment instructions + a recent blockhash (`resource=new-pools` for the scout) |
 | `GET /v1/congestion?pool=` | free | priority-fee level, optionally scoped to a pool account |
-| `GET /v1/track-record` | free | hourly track-record summary |
+| `GET /v1/track-record` | free | track-record summary |
 | `POST /mcp` | free (Deep scan paid) | remote MCP endpoint |
 | `GET /v1/chart?pool=&token=` | free | price and volume candles for the chart |
 | `GET /v1/wallet?owner=` | free | a wallet's USDC balance and SPL tokens (Solana RPC `getTokenAccountsByOwner`, both token programs), named and valued with CoinGecko |
@@ -272,7 +272,10 @@ Errors are JSON `{"error", "message"}`: `422` bad input, `404` token unknown to 
 | Variable | Default | |
 |---|---|---|
 | `COINGECKO_API_KEY` | – | required |
-| `COINGECKO_BASE_URL` | pro host | Demo keys: `https://api.coingecko.com/api/v3` |
+| `COINGECKO_BASE_URL` | pro host | Demo keys: `https://api.coingecko.com/api/v3`. For GitHub Actions, add it as a repository **variable**, not a secret |
+| `CG_MAX_CALLS_PER_MIN` | `0` (off); `25` in GitHub Actions | spaces out CoinGecko calls. Leave it off on Vercel, where requests must finish in 30 s |
+| `TRACK_EVERY_HOURS` | `6` | hours between tracker runs; earlier calls exit without using credits |
+| `TRACK_MAX_WATCH` | `150`; `10` in GitHub Actions | tokens re-checked for the live rug watch per run |
 | `SOLANA_RPC_URL` | public mainnet RPC | use a keyed RPC in production |
 | `JUDGE_MODE` | `1` | makes *Scout new pools* free; `0` to charge for it. Never unlocks Deep scan |
 | `JUDGE_TOKEN` | – | a secret you can hand to judges: header `X-Judge-Token` gets free access to paid routes, Deep scan included |

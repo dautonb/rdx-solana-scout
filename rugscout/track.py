@@ -1,6 +1,6 @@
 """Track record: score new Solana tokens when they appear, look again 24h later, and count what happened.
 
-Files (JSON Lines, append-only; committed hourly to the `track-record` branch by .github/workflows/track.yml):
+Files (JSON Lines, append-only; committed after each run to the `track-record` branch by .github/workflows/track.yml):
   observations.jsonl  one line per token, written when Rug-Scout first scores it
   outcomes.jsonl      one line per token, written at the first run at least FOLLOW_UP_HOURS later
   alerts.jsonl        one line per "rug in progress" alert: liquidity down ALERT_DROP_PCT since detection
@@ -26,6 +26,8 @@ TIERS = ("high", "caution", "low", "unverified")
 MIN_SAMPLE = 10  # below this many follow-ups in a tier, the page says the sample is too small
 ALERT_DROP_PCT = -50.0  # liquidity down this much since detection, before the follow-up = rug in progress
 MIN_WATCH_LIQUIDITY = 1_000.0  # pools smaller than this are too noisy to alert on
+EVERY_HOURS = max(1, int(os.environ.get("TRACK_EVERY_HOURS") or 6))  # time between runs; 6 fits a Demo key's 10,000 calls a month
+RUN_SLACK_MINUTES = 30  # a scheduler that fires a little early still counts as on time
 MAX_WATCH = int(os.environ.get("TRACK_MAX_WATCH") or 150)  # tokens re-checked per run (newest first); lower it on a small plan
 Alert = Callable[[Dict[str, Any]], Awaitable[None]]
 
@@ -144,6 +146,7 @@ def summarize(
         "followed_up": sum(t["followed_up"] for t in tiers.values()),
         "definition": {
             "follow_up_hours": FOLLOW_UP_HOURS,
+            "every_hours": EVERY_HOURS,
             "rugged": f"total liquidity or price down {abs(RUG_DROP_PCT):.0f}% or more between detection and follow-up",
             "universe": "newest Solana pools from CoinGecko (megafilter, else new_pools), base tokens, quote assets skipped",
         },
@@ -160,7 +163,7 @@ def summarize(
         ),
         "alerts": {
             "count": len(alerts or []),
-            "rule": f"liquidity down {abs(ALERT_DROP_PCT):.0f}% or more since detection, checked hourly for {FOLLOW_UP_HOURS}h",
+            "rule": f"liquidity down {abs(ALERT_DROP_PCT):.0f}% or more since detection, checked {cadence(EVERY_HOURS)} for {FOLLOW_UP_HOURS}h",
             "recent": sorted(alerts or [], key=lambda a: a["alerted_at"], reverse=True)[:10],
         },
         "source_url": source_url,
@@ -171,6 +174,23 @@ def _error_name(exc: BaseException) -> str:
     """"UpstreamError:401" rather than "UpstreamError", so summary.json says whether it was the key, the quota or an outage."""
     status = getattr(exc, "status", None)
     return f"{type(exc).__name__}:{status}" if status else type(exc).__name__
+
+
+def cadence(hours: int) -> str:
+    return "every hour" if hours == 1 else f"every {hours} hours"
+
+
+def too_soon(directory: Path, now: datetime, every_hours: int = EVERY_HOURS) -> bool:
+    """True when the last good run is younger than every_hours. A run that CoinGecko refused never blocks the next one."""
+    try:
+        last = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
+        age = now - datetime.fromisoformat(last["generated_at"])
+        errors = (last.get("last_run") or {}).get("errors") or []
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False  # no readable summary yet
+    if any(str(e).startswith("UpstreamError") for e in errors):
+        return False
+    return age < timedelta(hours=every_hours) - timedelta(minutes=RUN_SLACK_MINUTES)
 
 
 async def run_track(
@@ -200,7 +220,7 @@ async def run_track(
             try:
                 pools = await scout.cg.token_pools(obs["token"])
             except Exception:
-                return None  # retried next hour
+                return None  # retried on the next run
             return outcome(obs, pools, now)
 
     new_outcomes = [r for r in await asyncio.gather(*(follow(o) for o in due[:follow_up_limit])) if r]

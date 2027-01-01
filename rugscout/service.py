@@ -156,7 +156,7 @@ class RugScout:
         await self.claims.release(self._paid_key(signature))
 
     async def deep_scan(self, token: str) -> Dict[str, Any]:
-        """The paid tier: the scan plus who is selling right now, the top 10 holders and every pool."""
+        """The paid tier: the scan plus who is selling right now and every pool (plus the top 10 holders on a paid CoinGecko plan)."""
         result = await self.scan(token, with_congestion=True, with_holders=False)
         creator = (result.get("holders") or {}).get("developer_address")
         top = result.get("top_pool") or {}
@@ -223,7 +223,7 @@ class RugScout:
         return result
 
     async def track_record(self) -> Dict[str, Any]:
-        """The summary the hourly tracker commits to the track-record branch (cached 10 minutes)."""
+        """The summary the tracker commits to the track-record branch (cached 10 minutes)."""
         url = self.settings.track_record_url
         if not url:
             return {"available": False, "reason": "not configured"}
